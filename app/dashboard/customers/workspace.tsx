@@ -1,4 +1,5 @@
 "use client";
+import { TourButton } from "@/components/onboarding/tour-button";
 import { RelativeTime } from "@/components/ui/relative-time";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
@@ -194,14 +195,14 @@ export function CustomersWorkspace({ rows, stats, tags, countries, defaultCurren
           <h1 className="text-2xl font-semibold tracking-tight">Customers</h1>
           <p className="mt-1 text-sm text-muted-foreground">Travelers, their history and what to do next.</p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div data-tour="cust-actions" className="flex flex-wrap items-center gap-2">
           <Button variant="outline" size="sm" onClick={() => setImportOpen(true)}><Upload className="size-3.5" /> Import</Button>
           <Button variant="outline" size="sm" onClick={() => exportCsv(visible)} disabled={!visible.length}><Download className="size-3.5" /> Export</Button>
           <Button size="sm" onClick={() => setForm({ open: true, customer: null })}><Plus className="size-3.5" /> Add customer <kbd className="ms-1 hidden rounded bg-white/20 px-1 text-[10px] sm:inline">N</kbd></Button>
         </div>
       </div>
 
-      <div className="mb-5 grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-3 xl:grid-cols-6">
+      <div data-tour="cust-stats" className="mb-5 grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-3 xl:grid-cols-6">
         {statItems.map((s) => (
           <button key={s.label} type="button" onClick={s.onClick} className={cn("bg-card px-4 py-3 text-start transition-colors hover:bg-muted/50", s.active && "bg-muted/60")}>
             <p className="text-xs text-muted-foreground">{s.label}</p>
@@ -210,7 +211,7 @@ export function CustomersWorkspace({ rows, stats, tags, countries, defaultCurren
         ))}
       </div>
 
-      <div className="scroll-thin -mx-1 mb-3 flex gap-1 overflow-x-auto border-b px-1" role="tablist" aria-label="Customer segments">
+      <div className="scroll-thin -mx-1 mb-3 flex gap-1 overflow-x-auto border-b px-1" role="tablist" aria-label="Customer segments" data-tour="cust-segments">
         {tabs.map((t) => {
           const on = tab === t.key;
           return (
@@ -223,7 +224,7 @@ export function CustomersWorkspace({ rows, stats, tags, countries, defaultCurren
         })}
       </div>
 
-      <div className="mb-3 flex flex-wrap items-center gap-2">
+      <div data-tour="cust-search" className="mb-3 flex flex-wrap items-center gap-2">
         <div className="relative min-w-[220px] flex-1">
           <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input ref={searchRef} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, email, phone, country or tag…" className="h-9 ps-9 pe-8" aria-label="Search customers" />
@@ -242,17 +243,17 @@ export function CustomersWorkspace({ rows, stats, tags, countries, defaultCurren
       </div>
 
       {visible.length === 0 ? (
-        <div className="flex flex-col items-center rounded-xl border border-dashed px-6 py-16 text-center">
+        <div data-tour="cust-list" className="flex flex-col items-center rounded-xl border border-dashed px-6 py-16 text-center">
           <span className="grid size-11 place-items-center rounded-full bg-muted text-muted-foreground"><Users className="size-5" /></span>
           <p className="mt-4 font-medium">{rows.length === 0 ? "No customers yet" : filtered || tab !== "all" ? "No customers match" : "Nothing here"}</p>
           <p className="mt-1 max-w-sm text-sm text-muted-foreground">{rows.length === 0 ? "Add your first traveler, import a CSV from your current CRM, or create one straight from a quotation." : "Try a different search or segment."}</p>
           <div className="mt-4 flex gap-2">
-            {rows.length === 0 ? <><Button size="sm" onClick={() => setForm({ open: true, customer: null })}><Plus className="size-3.5" /> Add customer</Button><Button size="sm" variant="outline" onClick={() => setImportOpen(true)}><Upload className="size-3.5" /> Import CSV</Button></>
+            {rows.length === 0 ? <><Button size="sm" onClick={() => setForm({ open: true, customer: null })}><Plus className="size-3.5" /> Add customer</Button><Button size="sm" variant="outline" onClick={() => setImportOpen(true)}><Upload className="size-3.5" /> Import CSV</Button><TourButton tour="customers">Tour</TourButton></>
               : <Button size="sm" variant="outline" onClick={() => { setTab("all"); setQ(""); setTag(""); setCountry(""); setNewThisMonth(false); }}>Show all customers</Button>}
           </div>
         </div>
       ) : view === "cards" ? (
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+        <div data-tour="cust-list" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
           {visible.map((r) => (
             <article key={r.id} className="group relative rounded-xl border bg-card p-4 transition-shadow hover:shadow-md">
               <button type="button" onClick={() => open(r)} className="block w-full text-start">
@@ -273,7 +274,7 @@ export function CustomersWorkspace({ rows, stats, tags, countries, defaultCurren
           ))}
         </div>
       ) : (
-        <div className="overflow-hidden rounded-xl border bg-card">
+        <div data-tour="cust-list" className="overflow-hidden rounded-xl border bg-card">
           <div className="scroll-thin max-h-[calc(100dvh-220px)] overflow-auto">
             <table className="w-full min-w-[1000px] border-separate border-spacing-0 text-sm">
               <thead className="sticky top-0 z-10 bg-card text-left text-xs text-muted-foreground">

@@ -4,17 +4,36 @@ import { createClient } from "@/lib/supabase/server";
 import { QuoteBuilder, type BuilderState } from "@/components/quote/quote-builder";
 import { QuickCreate } from "@/components/quote/quick-create";
 import { UpgradeNotice } from "@/components/app/bits";
-import { builderAgency } from "@/lib/public-agency";
+import { builderAgency, publicAgency } from "@/lib/public-agency";
 import { getExtensions } from "@/lib/extensions/server";
 import { builderExtensions } from "@/lib/extensions/state";
 import type { LibraryItem } from "@/lib/library";
 
 export const metadata: Metadata = { title: "New quotation" };
 
-export default async function NewQuotePage({ searchParams }: { searchParams: Promise<{ customer?: string; mode?: string; package?: string }> }) {
+export default async function NewQuotePage({ searchParams }: { searchParams: Promise<{ customer?: string; mode?: string; package?: string; practice?: string }> }) {
   const ctx = await requireAgency();
   const sp = await searchParams;
   const supabase = await createClient();
+  const a = ctx.agency;
+
+  // Practice mode: Quick create on clearly labelled sample data. No customers are loaded and nothing can be saved.
+  if (sp.practice === "1") {
+    return (
+      <QuickCreate
+        practice={{ agency: publicAgency(a) }}
+        customers={[]}
+        initialCustomerId={null}
+        destinations={[]}
+        validUntil={new Date(Date.now() + (a.default_valid_days ?? 14) * 86_400_000).toISOString().slice(0, 10)}
+        agency={{
+          default_currency: a.default_currency, default_markup: Number(a.default_markup), default_tax_rate: Number(a.default_tax_rate ?? 0),
+          default_terms: a.default_terms, default_payment_terms: a.default_payment_terms, default_cancellation_policy: a.default_cancellation_policy,
+          min_margin: Number(a.min_margin ?? 5), default_show_item_prices: Boolean(a.default_show_item_prices),
+        }}
+      />
+    );
+  }
   const { data: customers } = await supabase.from("customers").select("id, full_name, email, phone").order("full_name").limit(1000);
 
   // Free plan monthly limit (also enforced by a database trigger)
@@ -32,7 +51,6 @@ export default async function NewQuotePage({ searchParams }: { searchParams: Pro
     }
   }
 
-  const a = ctx.agency;
   const validUntil = new Date(Date.now() + (a.default_valid_days ?? 14) * 86_400_000).toISOString().slice(0, 10);
   const customerId = sp.customer && customers?.some((c) => c.id === sp.customer) ? sp.customer : null;
 

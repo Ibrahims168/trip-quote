@@ -2,29 +2,38 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import type { LucideIcon } from "lucide-react";
-import { CalendarDays, Check, FilePlus2, FileUp, GripVertical, LayoutTemplate, Package, Pencil, Plus, Puzzle, ScanLine, Sparkles, UserPlus, X } from "lucide-react";
+import { ArrowUpRight, CalendarDays, Check, FilePlus2, FileUp, GripVertical, LayoutTemplate, Package, Pencil, Plus, Puzzle, ScanLine, Sparkles, UserPlus, X } from "lucide-react";
 import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, arrayMove, horizontalListSortingStrategy, sortableKeyboardCoordinates, useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { cn } from "@/lib/utils";
 import { DEFAULT_SHORTCUTS, MAX_SHORTCUTS, SHORTCUT_IDS, type ShortcutId } from "@/lib/home/prefs";
 
-export interface ShortcutDef { label: string; hint: string; icon: LucideIcon; href?: string; action?: "attach" | "package"; ai?: boolean }
+/** `tone`: a restrained blue-family accent per action (light / dark). */
+export interface ShortcutDef { label: string; hint: string; icon: LucideIcon; href?: string; action?: "attach" | "package"; ai?: boolean; tone: string }
+
+const TONES = {
+  blue: "[--tone:#3355d6] dark:[--tone:#8aa4ff]",
+  violet: "[--tone:#6d5ce6] dark:[--tone:#a99cff]",
+  sky: "[--tone:#0284c7] dark:[--tone:#5cc4f5]",
+  teal: "[--tone:#0f8a7e] dark:[--tone:#4fd1c0]",
+  indigo: "[--tone:#4f46e5] dark:[--tone:#a5a1ff]",
+};
+/** Icon tile tinted with the action's tone. */
+export const toneTile = "bg-[color-mix(in_srgb,var(--tone)_11%,transparent)] text-[var(--tone)] ring-1 ring-inset ring-[color-mix(in_srgb,var(--tone)_14%,transparent)]";
 
 export const SHORTCUTS: Record<ShortcutId, ShortcutDef> = {
-  create: { label: "Create quotation", hint: "Quick create in a few clicks", icon: FilePlus2, href: "/dashboard/quotes/new" },
-  smart_import: { label: "Smart Import", hint: "Screenshots, photos and PDFs → services", icon: ScanLine, href: "/dashboard/ai/import", ai: true },
-  package: { label: "Use saved package", hint: "Start from a package in your library", icon: Package, action: "package" },
-  customer: { label: "Add customer", hint: "Save contact details", icon: UserPlus, href: "/dashboard/customers?new=1" },
-  ai: { label: "AI Assistant", hint: "Quotation builder, itineraries, writing", icon: Sparkles, href: "/dashboard/ai", ai: true },
-  import_doc: { label: "Import document", hint: "Attach a file to the command box", icon: FileUp, action: "attach" },
-  calendar: { label: "Calendar", hint: "Departures, follow-ups and expiries", icon: CalendarDays, href: "/dashboard/calendar" },
-  template: { label: "Create template", hint: "Reusable packages, policies and texts", icon: LayoutTemplate, href: "/dashboard/library" },
-  extensions: { label: "Connected extensions", hint: "Your installed integrations", icon: Puzzle, href: "/dashboard/extensions?tab=installed" },
+  create: { label: "New quotation", hint: "Build a proposal in minutes", icon: FilePlus2, href: "/dashboard/quotes/new", tone: TONES.blue },
+  smart_import: { label: "Smart Import", hint: "Read screenshots & PDFs", icon: ScanLine, href: "/dashboard/ai/import", ai: true, tone: TONES.violet },
+  package: { label: "Use saved package", hint: "Start from your library", icon: Package, action: "package", tone: TONES.sky },
+  customer: { label: "Add customer", hint: "Save a new contact", icon: UserPlus, href: "/dashboard/customers?new=1", tone: TONES.teal },
+  ai: { label: "AI Assistant", hint: "Drafts, itineraries, messages", icon: Sparkles, href: "/dashboard/ai", ai: true, tone: TONES.violet },
+  import_doc: { label: "Import document", hint: "Attach a file to read", icon: FileUp, action: "attach", tone: TONES.indigo },
+  calendar: { label: "Calendar", hint: "Departures & follow-ups", icon: CalendarDays, href: "/dashboard/calendar", tone: TONES.sky },
+  template: { label: "Create template", hint: "Reusable packages & texts", icon: LayoutTemplate, href: "/dashboard/library", tone: TONES.indigo },
+  extensions: { label: "Connected extensions", hint: "Your installed integrations", icon: Puzzle, href: "/dashboard/extensions?tab=installed", tone: TONES.teal },
 };
 
-const chip = "group inline-flex h-9 items-center gap-2 rounded-full border bg-card ps-1.5 pe-3.5 text-[13px] font-medium text-foreground/85 transition-[border-color,background,color,box-shadow,transform] duration-150 hover:-translate-y-px hover:border-foreground/15 hover:text-foreground hover:shadow-[0_6px_16px_-10px_rgba(0,0,0,0.3)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:hover:translate-y-0";
-const iconWrap = "grid size-6 place-items-center rounded-full bg-muted text-foreground/70 transition-colors group-hover:bg-primary-soft group-hover:text-primary";
 
 export function Shortcuts({ ids, onChange, onAction }: { ids: ShortcutId[]; onChange: (ids: ShortcutId[]) => void; onAction: (a: "attach" | "package") => void }) {
   const [editing, setEditing] = useState(false);
@@ -47,9 +56,9 @@ export function Shortcuts({ ids, onChange, onAction }: { ids: ShortcutId[]; onCh
 
   if (editing) {
     return (
-      <section ref={panel} aria-label="Edit quick actions" className="animate-[dialog-in_140ms_cubic-bezier(0.2,0.7,0.2,1)] rounded-xl border bg-card p-3">
+      <section ref={panel} aria-label="Edit quick actions" className="home-card animate-[dialog-in_140ms_cubic-bezier(0.2,0.7,0.2,1)] p-3">
         <div className="mb-2.5 flex items-center justify-between gap-2 px-0.5">
-          <p className="text-xs text-muted-foreground">Drag to reorder · remove with × · add from below (up to {MAX_SHORTCUTS}).</p>
+          <p className="text-xs text-muted-foreground">Drag to reorder · remove with × · add from below. The first {CARD_COUNT} show as cards, the rest under Pinned tools (up to {MAX_SHORTCUTS}).</p>
           <button type="button" onClick={() => setEditing(false)} className="inline-flex h-7 items-center gap-1 rounded-md bg-primary px-2.5 text-xs font-medium text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><Check className="size-3.5" /> Done</button>
         </div>
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
@@ -84,22 +93,47 @@ export function Shortcuts({ ids, onChange, onAction }: { ids: ShortcutId[]; onCh
     );
   }
 
+  const cards = ids.slice(0, CARD_COUNT);
   return (
-    <nav aria-label="Quick actions" className="flex flex-wrap items-center justify-center gap-2">
-      {ids.map((id, i) => {
-        const d = SHORTCUTS[id];
-        const inner = (<><span className={iconWrap}><d.icon className="size-3.5" /></span>{d.label}</>);
-        const style = { animationDelay: `${120 + i * 35}ms` };
-        return d.href
-          ? <Link key={id} href={d.href} title={d.hint} style={style} className={cn(chip, "animate-fade-up motion-reduce:animate-none")}>{inner}</Link>
-          : <button key={id} type="button" title={d.hint} style={style} onClick={() => onAction(d.action!)} className={cn(chip, "animate-fade-up motion-reduce:animate-none")}>{inner}</button>;
-      })}
-      <button type="button" onClick={() => setEditing(true)} aria-label="Customize quick actions" title="Pin, reorder, replace or remove shortcuts"
-        className="grid size-9 place-items-center rounded-full border border-dashed text-muted-foreground transition-colors hover:border-foreground/25 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-        <Pencil className="size-3.5" />
-      </button>
-    </nav>
+    <section data-tour="home-shortcuts" aria-labelledby="home-qa" className="animate-fade-up motion-reduce:animate-none" style={{ animationDelay: "90ms" }}>
+      <div className="mb-2 flex items-center justify-between px-0.5">
+        <h2 id="home-qa" className="text-[12px] font-semibold tracking-[0.06em] text-muted-foreground uppercase">Quick actions</h2>
+        <button type="button" onClick={() => setEditing(true)} title="Pin, reorder, replace or remove shortcuts"
+          className="inline-flex h-6 items-center gap-1 rounded-md px-1.5 text-[11.5px] font-medium text-muted-foreground transition-colors hover:bg-card hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          <Pencil className="size-3" /> Customize
+        </button>
+      </div>
+      <ul className={cn("grid grid-cols-2 gap-2 sm:gap-2.5", cards.length >= 4 ? "lg:grid-cols-4" : cards.length === 3 ? "lg:grid-cols-3" : "")}>
+        {cards.map((id, i) => <li key={id} className="animate-fade-up motion-reduce:animate-none" style={{ animationDelay: `${110 + i * 40}ms` }}><ActionCard id={id} onAction={onAction} /></li>)}
+      </ul>
+    </section>
   );
+}
+
+/** How many pinned shortcuts show as cards; the rest appear under "Pinned tools". */
+export const CARD_COUNT = 4;
+
+function ActionCard({ id, onAction }: { id: ShortcutId; onAction: (a: "attach" | "package") => void }) {
+  const d = SHORTCUTS[id];
+  const cls = cn(
+    "home-card group relative flex h-full w-full items-center gap-2.5 p-2.5 text-start min-[480px]:gap-3 min-[480px]:p-3 transition-[transform,box-shadow,border-color] duration-200 ease-out",
+    "hover:-translate-y-0.5 hover:border-[color-mix(in_srgb,var(--tone)_35%,var(--home-line))] hover:shadow-[0_1px_2px_rgba(16,24,40,0.05),0_14px_28px_-16px_color-mix(in_srgb,var(--tone)_45%,transparent)]",
+    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:hover:translate-y-0",
+    d.tone,
+  );
+  const inner = (
+    <>
+      <span className={cn("grid size-9 shrink-0 place-items-center rounded-[10px] transition-transform duration-200 group-hover:scale-105", toneTile)}><d.icon className="size-[18px]" strokeWidth={1.9} /></span>
+      <span className="min-w-0 flex-1 pe-3">
+        <span className="flex items-center gap-1.5 text-[13.5px] font-semibold tracking-tight">{d.label}{d.ai && <span className="rounded bg-[color-mix(in_srgb,#7c6cf0_12%,transparent)] px-1 py-px text-[9.5px] font-semibold tracking-wide text-[#6d5ce6] dark:text-[#a99cff]">AI</span>}</span>
+        <span className="hidden truncate text-[11.5px] text-muted-foreground min-[480px]:block">{d.hint}</span>
+      </span>
+      <ArrowUpRight className="absolute end-2.5 top-2.5 hidden size-3.5 min-[480px]:block text-muted-foreground/60 transition-[transform,color] duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[var(--tone)]" aria-hidden />
+    </>
+  );
+  return d.href
+    ? <Link href={d.href} className={cls}>{inner}</Link>
+    : <button type="button" onClick={() => onAction(d.action!)} className={cls}>{inner}</button>;
 }
 
 function EditChip({ id, onRemove }: { id: ShortcutId; onRemove?: () => void }) {

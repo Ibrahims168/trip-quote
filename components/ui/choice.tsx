@@ -171,7 +171,7 @@ export function Stepper({ value, onChange, min = 0, max = 99, label }: { value: 
 }
 
 /** Section with a title, optional description and an expandable body. */
-export function Section({ title, description, children, aside, collapsible, defaultOpen = true, className }: {
+export function Section({ title, description, children, aside, collapsible, defaultOpen = true, className, tour }: {
   title: string;
   description?: string;
   children: React.ReactNode;
@@ -179,11 +179,13 @@ export function Section({ title, description, children, aside, collapsible, defa
   collapsible?: boolean;
   defaultOpen?: boolean;
   className?: string;
+  /** Product-tour anchor (data-tour). */
+  tour?: string;
 }) {
   const [open, setOpen] = React.useState(defaultOpen);
   const id = React.useId();
   return (
-    <section className={cn("rounded-xl border bg-card", className)}>
+    <section data-tour={tour} className={cn("rounded-xl border bg-card", className)}>
       <div className="flex items-start justify-between gap-3 px-5 pt-4 pb-3">
         <div className="min-w-0">
           {collapsible ? (

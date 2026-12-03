@@ -56,7 +56,8 @@ export function CommandCenter({ ai, examples, apiRef }: { ai: HomeAi; examples: 
 
   const suggestions = useMemo(() => routeCommand(text, { files: files.length }), [text, files.length]);
   const showExamples = !text.trim() && !files.length;
-  const listItems = showExamples ? examples : suggestions;
+  // Examples sit as chips under the box, so the dropdown only appears once there is something to route.
+  const listItems: (string | Suggestion)[] = showExamples ? [] : suggestions;
   useEffect(() => setCursor(0), [text, files.length]);
 
   const left = Math.max(0, ai.limit - ai.used);
@@ -172,7 +173,6 @@ export function CommandCenter({ ai, examples, apiRef }: { ai: HomeAi; examples: 
 
   function submit() {
     if (showExamples) {
-      if (listOpen && examples[cursor]) { setText(examples[cursor]!); return; }
       box.current?.focus();
       return;
     }
@@ -202,9 +202,9 @@ export function CommandCenter({ ai, examples, apiRef }: { ai: HomeAi; examples: 
           onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setDrag(false); }}
           onDrop={(e) => { e.preventDefault(); setDrag(false); addFiles([...e.dataTransfer.files]); }}
           className={cn(
-            "relative rounded-2xl border bg-card transition-[border-color,box-shadow] duration-200",
-            "shadow-[0_1px_2px_rgba(0,0,0,0.04),0_12px_32px_-16px_rgba(15,17,23,0.18)] dark:shadow-[0_1px_0_rgba(255,255,255,0.03)_inset,0_12px_32px_-16px_rgba(0,0,0,0.6)]",
-            focused && "border-primary/45 shadow-[0_0_0_4px_color-mix(in_srgb,var(--primary)_11%,transparent),0_12px_32px_-16px_rgba(15,17,23,0.2)]",
+            "relative rounded-[14px] border border-[var(--home-line)] bg-card transition-[border-color,box-shadow] duration-200",
+            "shadow-[0_1px_2px_rgba(16,24,40,0.05),0_10px_28px_-14px_rgba(51,85,214,0.22)] dark:shadow-[0_1px_0_rgba(255,255,255,0.04)_inset,0_12px_32px_-16px_rgba(0,0,0,0.7)]",
+            focused && "border-primary/50 shadow-[0_0_0_4px_color-mix(in_srgb,var(--primary)_12%,transparent),0_10px_28px_-14px_rgba(51,85,214,0.28)]",
             drag && "border-dashed border-primary bg-primary-soft/40",
           )}
         >
@@ -237,21 +237,26 @@ export function CommandCenter({ ai, examples, apiRef }: { ai: HomeAi; examples: 
             aria-activedescendant={activeId}
             aria-autocomplete="list"
             maxLength={4000}
-            className="block max-h-[168px] min-h-[52px] w-full resize-none bg-transparent px-4 pt-3.5 pb-1 text-[15px] leading-6 outline-none placeholder:text-muted-foreground/75"
+            className="block max-h-[168px] min-h-[76px] w-full resize-none bg-transparent px-4 pt-3.5 pb-1 text-[15px] leading-6 tracking-[-0.005em] outline-none placeholder:text-muted-foreground/70 sm:min-h-[52px]"
           />
           <div className="flex items-center gap-1 px-2 pb-2">
             <input ref={fileInput} type="file" accept={ACCEPT.join(",")} multiple hidden onChange={(e) => { addFiles([...(e.target.files ?? [])]); e.target.value = ""; }} />
-            <button type="button" onClick={() => fileInput.current?.click()} title="Attach a screenshot or PDF" aria-label="Attach files"
-              className="grid size-8 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-              <Paperclip className="size-4" />
+            <button type="button" onClick={() => fileInput.current?.click()} title="Attach a screenshot or PDF (or drop / paste one)" aria-label="Attach files"
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-transparent px-2 text-[12.5px] font-medium text-muted-foreground transition-colors hover:border-[var(--home-line)] hover:bg-muted/70 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              <Paperclip className="size-4" /><span className="hidden sm:inline">Attach</span>
             </button>
-            <span className="ms-1 hidden truncate text-[11.5px] text-muted-foreground sm:inline">
-              {drag ? "Drop to attach" : <>Enter to run · Shift+Enter for a new line · <kbd className="font-sans">/</kbd> to focus</>}
+            <span className="ms-1 hidden truncate text-[11.5px] text-muted-foreground/90 md:inline">
+              {drag ? "Drop to attach" : <>Search & navigation are free · <kbd className="rounded border bg-muted px-1 font-sans text-[10px]">/</kbd> to focus</>}
             </span>
             <span className="ms-auto" />
-            <button type="button" onClick={submit} disabled={!text.trim() && !files.length} aria-label="Run"
-              className="grid size-8 place-items-center rounded-lg bg-primary text-primary-foreground shadow-sm shadow-primary/25 transition-[background,opacity,transform] duration-150 hover:bg-primary/90 active:scale-95 disabled:bg-muted disabled:text-muted-foreground disabled:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card">
-              {busy ? <Loader2 className="size-4 animate-spin" /> : <ArrowUp className="size-4" />}
+            {ai.available && ai.limit > 0 && (
+              <span className="me-1 hidden items-center gap-1 rounded-full bg-[color-mix(in_srgb,#7c6cf0_10%,transparent)] px-2 py-0.5 text-[11px] font-medium text-[#6d5ce6] tabular-nums sm:inline-flex dark:text-[#a99cff]" title="AI requests left this month — only AI actions use them, and you confirm each one">
+                <Sparkles className="size-3" />{left.toLocaleString()} left
+              </span>
+            )}
+            <button type="button" onClick={submit} disabled={!text.trim() && !files.length} aria-label="Run" title="Run (Enter)"
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-primary px-2.5 text-[12.5px] font-medium text-primary-foreground shadow-[0_1px_2px_rgba(0,0,0,0.1),0_4px_12px_-4px_color-mix(in_srgb,var(--primary)_60%,transparent)] transition-[background,opacity,transform,box-shadow] duration-150 hover:bg-primary/90 active:scale-95 disabled:bg-muted disabled:text-muted-foreground disabled:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card">
+              {busy ? <Loader2 className="size-4 animate-spin" /> : <ArrowUp className="size-4" />}<span className="hidden sm:inline">Run</span>
             </button>
           </div>
         </div>
@@ -291,6 +296,18 @@ export function CommandCenter({ ai, examples, apiRef }: { ai: HomeAi; examples: 
           </ul>
         )}
       </div>
+
+      {!panel && !text && !files.length && examples.length > 0 && (
+        <div className="flex flex-wrap items-center justify-center gap-1.5 sm:-mx-8">
+          <span className="text-[11.5px] text-muted-foreground">Try</span>
+          {examples.slice(0, 3).map((ex, i) => (
+            <button key={ex} type="button" onClick={() => { setText(ex); setListOpen(true); box.current?.focus(); }}
+              className={cn(i === 2 && "hidden md:inline-block", "max-w-full truncate rounded-full border border-[var(--home-line)] bg-card/70 px-2.5 py-1 text-[12px]", "text-foreground/75 transition-[border-color,color,background] duration-150 hover:border-primary/40 hover:bg-card hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring")}>
+              {ex}
+            </button>
+          ))}
+        </div>
+      )}
 
       {fileError && <p className="px-1 text-xs text-danger" role="alert">{fileError}</p>}
 

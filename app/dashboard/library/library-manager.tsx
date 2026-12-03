@@ -1,4 +1,5 @@
 "use client";
+import { TourButton } from "@/components/onboarding/tour-button";
 import { RelativeTime } from "@/components/ui/relative-time";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -138,12 +139,14 @@ export function LibraryManager({ initial, currency }: { initial: LibraryItem[]; 
   if (!items.length) {
     return (
       <>
+        <div data-tour="lib-empty">
         <EmptyState
           icon={Library}
           title="Build your library once, reuse it forever"
           body="Save hotels, transfers, activities and policies you sell often. In any quotation, click “From library” to insert them — or save services straight from a quotation."
-          action={<Button onClick={() => setDraft(blank("hotel"))}><Plus className="size-4" /> Add your first hotel</Button>}
+          action={<div className="flex flex-wrap justify-center gap-2"><Button onClick={() => setDraft(blank("hotel"))}><Plus className="size-4" /> Add your first hotel</Button><TourButton tour="library" /></div>}
         />
+        </div>
         {editor()}
       </>
     );
@@ -153,7 +156,7 @@ export function LibraryManager({ initial, currency }: { initial: LibraryItem[]; 
     <>
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_380px] xl:grid-cols-[210px_minmax(0,1fr)_400px]">
         {/* Type navigation (desktop XL) */}
-        <nav className="hidden xl:block" aria-label="Library types">
+        <nav data-tour="lib-types" className="hidden xl:block" aria-label="Library types">
           <div className="sticky top-6 space-y-4">
             <div className="space-y-px">
               <NavItem active={filter === "all"} onClick={() => setFilter("all")} icon={Library} label="All items" count={items.length} />
@@ -171,7 +174,7 @@ export function LibraryManager({ initial, currency }: { initial: LibraryItem[]; 
 
         {/* List */}
         <section className="min-w-0" aria-label={filterLabel}>
-          <div className="mb-3 flex flex-wrap items-center gap-2">
+          <div data-tour="lib-search" className="mb-3 flex flex-wrap items-center gap-2">
             <div className="relative min-w-[180px] flex-1">
               <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input value={term} onChange={(e) => setTerm(e.target.value)} placeholder={`Search ${filterLabel.toLowerCase()}…`} className="h-9 ps-9" aria-label="Search the library" />
@@ -207,7 +210,7 @@ export function LibraryManager({ initial, currency }: { initial: LibraryItem[]; 
                 : <button className="font-medium text-primary hover:underline" onClick={() => setDraft(blank("hotel"))}>Add an item</button>}
             </div>
           ) : (
-            <ul className="overflow-hidden rounded-xl border bg-card" role="listbox" aria-label="Library items">
+            <ul data-tour="lib-list" className="overflow-hidden rounded-xl border bg-card" role="listbox" aria-label="Library items">
               {visible.map((it) => {
                 const k = LIBRARY_KINDS[it.kind];
                 const price = priceOf(it);

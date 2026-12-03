@@ -14,6 +14,7 @@ import { formatDate } from "@/lib/currency";
 import { cn } from "@/lib/utils";
 import { TicketDrawer } from "./ticket-drawer";
 import { StatusPanel } from "./status-panel";
+import { LearnBanner } from "@/components/onboarding/learn-banner";
 
 export interface TicketRow { id: string; reference: string; subject: string; category: string; status: TicketStatus; priority: Priority; created_at: string; last_message_at: string | null; customer_unread: boolean }
 export interface Incident { id: string; title: string; body: string; kind: "incident" | "maintenance"; status: string; impact: string; components: string[]; starts_at: string; resolved_at: string | null }
@@ -95,6 +96,8 @@ export function SupportCenter({ articles, tickets, rules, quotes, status, incide
       {aiEnabled && <Assistant onTicket={(s) => setDrawer({ open: true, subject: s })} />}
 
       {/* Categories */}
+      <LearnBanner />
+
       <section aria-labelledby="cat-title">
         <h2 id="cat-title" className="mb-3 text-lg font-semibold tracking-tight">Browse by topic</h2>
         <div className="grid gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-2 lg:grid-cols-3">

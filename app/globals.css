@@ -227,3 +227,59 @@
 
 /* Integrations hub: flowing connector for available integrations */
 @keyframes hub-flow { to { stroke-dashoffset: -24; } }
+
+/* ── Home ─────────────────────────────────────────────────────────── */
+/* Cool-gray canvas behind white cards — scoped to the Home page only. */
+:root { --canvas: #f3f4f7; --home-line: #e3e5ea; }
+.dark { --canvas: #08090b; --home-line: #1f2127; }
+[data-app-main]:has([data-home]) { background-color: var(--canvas); }
+
+.home-card {
+  background: var(--card);
+  border: 1px solid var(--home-line);
+  border-radius: 14px;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 6px 16px -10px rgba(16, 24, 40, 0.08);
+}
+.dark .home-card { box-shadow: 0 1px 0 rgba(255, 255, 255, 0.025) inset, 0 10px 28px -16px rgba(0, 0, 0, 0.7); }
+
+/* Welcome panel: a whisper of brand blue/lavender with a fine dot pattern that fades out. */
+.home-welcome {
+  position: relative;
+  z-index: 10; /* keeps the command suggestions above the cards below */
+  isolation: isolate;
+  background:
+    radial-gradient(90% 120% at 15% -10%, color-mix(in srgb, var(--primary) 9%, transparent), transparent 60%),
+    radial-gradient(70% 110% at 95% 0%, color-mix(in srgb, #7c6cf0 8%, transparent), transparent 55%),
+    var(--card);
+}
+.dark .home-welcome {
+  background:
+    radial-gradient(90% 120% at 15% -10%, color-mix(in srgb, var(--primary) 14%, transparent), transparent 60%),
+    radial-gradient(70% 110% at 95% 0%, color-mix(in srgb, #7c6cf0 11%, transparent), transparent 55%),
+    var(--card);
+}
+.home-welcome::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; border-radius: inherit;
+  background-image: radial-gradient(color-mix(in srgb, var(--primary) 22%, transparent) 1px, transparent 1px);
+  background-size: 18px 18px;
+  mask-image: radial-gradient(70% 90% at 50% 0%, #000, transparent 70%);
+  opacity: 0.45;
+}
+.dark .home-welcome::before { opacity: 0.3; }
+
+/* ── Onboarding: product tours ────────────────────────────────────── */
+:root { --tour-dim: rgba(10, 13, 22, 0.52); }
+.dark { --tour-dim: rgba(0, 0, 0, 0.66); }
+/* The spotlight is a transparent box whose huge shadow dims everything else. */
+.tq-tour-hole {
+  box-shadow: 0 0 0 9999px var(--tour-dim), 0 0 0 2px var(--primary), 0 0 0 6px color-mix(in srgb, var(--primary) 22%, transparent);
+}
+.tq-tour-hole[data-pulse] { animation: tour-pulse 1.8s ease-in-out infinite; }
+.tq-tour-dim { background: var(--tour-dim); }
+@keyframes tour-in { from { opacity: 0; transform: translateY(6px) scale(0.985); } to { opacity: 1; transform: none; } }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes tour-pulse {
+  0%, 100% { box-shadow: 0 0 0 9999px var(--tour-dim), 0 0 0 2px var(--primary), 0 0 0 6px color-mix(in srgb, var(--primary) 22%, transparent); }
+  50% { box-shadow: 0 0 0 9999px var(--tour-dim), 0 0 0 2px var(--primary), 0 0 0 11px color-mix(in srgb, var(--primary) 10%, transparent); }
+}
+@media (prefers-reduced-motion: reduce) { .tq-tour-hole[data-pulse] { animation: none; } }

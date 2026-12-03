@@ -10,11 +10,12 @@ export const DEFAULT_SHORTCUTS: ShortcutId[] = ["create", "smart_import", "packa
 export const MAX_SHORTCUTS = 6;
 
 /** Optional sections the user can hide. The greeting and command center are always shown. */
-export type HomeSectionId = "shortcuts" | "continue" | "glance" | "onboarding";
+export type HomeSectionId = "shortcuts" | "continue" | "agenda" | "glance" | "onboarding";
 export const HOME_SECTIONS: Record<HomeSectionId, { title: string; description: string }> = {
   shortcuts: { title: "Quick actions", description: "Your pinned shortcuts" },
-  continue: { title: "Continue where you left off", description: "Drafts, recent quotations, packages and customers" },
-  glance: { title: "Today at a glance", description: "Only what needs you today" },
+  continue: { title: "Recent work", description: "Drafts, recent quotations, packages and customers" },
+  agenda: { title: "This week", description: "Departures, expiries and follow-ups for the next 7 days" },
+  glance: { title: "Reminders", description: "Change requests, acceptances and overdue follow-ups" },
   onboarding: { title: "Getting started", description: "Setup checklist for new workspaces" },
 };
 export const HOME_SECTION_IDS = Object.keys(HOME_SECTIONS) as HomeSectionId[];
@@ -76,6 +77,23 @@ export function mergeWorkspacePrefs(column: unknown, agencyId: string, prefs: Ho
 }
 
 export const homePrefsKey = (agencyId: string) => `tq-home-prefs:${agencyId}`;
+
+/** Cookie holding the viewer's IANA timezone, so the server can greet in local time. */
+export const TZ_COOKIE = "tq-tz";
+
+/** Hour of day in a timezone, or null for an unknown zone. */
+export function hourIn(tz: string | undefined, now = new Date()): number | null {
+  if (!tz || !/^[A-Za-z_]+(?:\/[A-Za-z0-9_+-]+){0,2}$/.test(tz)) return null;
+  try { return Number(new Intl.DateTimeFormat("en-US", { hour: "numeric", hourCycle: "h23", timeZone: tz }).format(now)); } catch { return null; }
+}
+
+/** Today's date (YYYY-MM-DD) in a timezone; UTC when the zone is unknown. */
+export function todayIn(tz: string | undefined, now = new Date()): string {
+  if (tz && hourIn(tz, now) !== null) {
+    try { return new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit", timeZone: tz }).format(now); } catch { /* fall through */ }
+  }
+  return now.toISOString().slice(0, 10);
+}
 
 /** Time-of-day greeting in the viewer's local time. */
 export function greetingFor(hour: number): string {

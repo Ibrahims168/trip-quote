@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { LucideIcon } from "lucide-react";
 import {
-  BarChart3, BedDouble, CalendarDays, Car, Check, CheckCircle2, ClipboardPaste, Copy, Eye, FileText, LayoutDashboard, Library, Lightbulb, Link2, Loader2, Lock, Mail,
+  ArrowUp, BarChart3, BedDouble, CircleCheck, House, Package, Paperclip, ScanLine, CalendarDays, Car, Check, CheckCircle2, ClipboardPaste, Copy, Eye, FileText, LayoutDashboard, Library, Lightbulb, Link2, Loader2, Lock, Mail,
   MessageCircle, Monitor, Plane, Plus, Puzzle, Search, Send, Smartphone, Sparkles, Ticket, TrendingUp, UserPlus, Users, Wand2,
 } from "lucide-react";
 import { ChoiceChips } from "@/components/ui/choice";
@@ -22,7 +22,7 @@ export { AI_DAYS, PASTE_FIELDS, demoTotals };
  * ──────────────────────────────────────────────────────────────────── */
 
 export interface DemoState {
-  screen: "dashboard" | "builder" | "preview";
+  screen: "home" | "dashboard" | "builder" | "preview";
   // builder
   tab: "details" | "itinerary" | "services";
   custOpen: boolean;
@@ -51,7 +51,7 @@ export interface DemoState {
 }
 
 export const BASE_STATE: DemoState = {
-  screen: "dashboard", tab: "details", custOpen: false, custQuery: "", customer: null, dest: "", nights: null, travelers: null,
+  screen: "home", tab: "details", custOpen: false, custQuery: "", customer: null, dest: "", nights: null, travelers: null,
   pasteOpen: false, pasteText: "", pasteRows: 0, pasteDone: false, ai: "idle", aiDays: 0, lines: 0, addOpen: false, markup: null,
   generating: "idle", device: "desktop", custScroll: 0, share: "closed", track: 0, toast: false,
 };
@@ -68,7 +68,7 @@ const CAT_ICON: Record<DemoLine["category"], LucideIcon> = { hotel: BedDouble, t
 
 // ── Shared app chrome (mirrors the real sidebar) ────────────────────
 const NAV: { group: string; items: { k: string; label: string; icon: LucideIcon }[] }[] = [
-  { group: "Workspace", items: [{ k: "overview", label: "Overview", icon: LayoutDashboard }, { k: "quotes", label: "Quotations", icon: FileText }, { k: "customers", label: "Customers", icon: Users }, { k: "library", label: "Packages & library", icon: Library }, { k: "calendar", label: "Calendar", icon: CalendarDays }] },
+  { group: "Workspace", items: [{ k: "home", label: "Home", icon: House }, { k: "overview", label: "Overview", icon: LayoutDashboard }, { k: "quotes", label: "Quotations", icon: FileText }, { k: "customers", label: "Customers", icon: Users }, { k: "library", label: "Packages & library", icon: Library }, { k: "calendar", label: "Calendar", icon: CalendarDays }] },
   { group: "Tools", items: [{ k: "ai", label: "AI Assistant", icon: Sparkles }] },
   { group: "Business", items: [{ k: "analytics", label: "Analytics", icon: BarChart3 }, { k: "extensions", label: "Marketplace", icon: Puzzle }] },
 ];
@@ -124,7 +124,49 @@ export function AnimatedMoney({ value, currency = "USD" }: { value: number | nul
   return <>{formatMoney(Math.round(shown), currency)}</>;
 }
 
-// ── Dashboard: opening the workspace & tracking ─────────────────────
+// ── Home: the calm first screen after sign-in ──────────────────────
+export function HomeScreen() {
+  const recent = DEMO_DASHBOARD.slice(1, 4);
+  return (
+    <AppShell active="home">
+      <div className="mx-auto max-w-[760px] px-7 pt-10">
+        <div className="text-center">
+          <p className="text-[24px] font-semibold tracking-tight">Good morning, Sophie</p>
+          <p className="mt-1 text-[13.5px] text-muted-foreground">What would you like to do today?</p>
+        </div>
+        <div className="mt-5 rounded-2xl border bg-card shadow-[0_12px_32px_-16px_rgba(15,17,23,0.18)]">
+          <p className="px-4 pt-3.5 pb-2 text-[13.5px] text-muted-foreground/80">Create a trip, ask a question, or paste a supplier offer...</p>
+          <div className="flex items-center px-2 pb-2"><span className="grid size-7 place-items-center text-muted-foreground"><Paperclip className="size-3.5" /></span><span className="ms-auto grid size-7 place-items-center rounded-lg bg-muted text-muted-foreground"><ArrowUp className="size-3.5" /></span></div>
+        </div>
+        <div className="mt-4 flex flex-wrap justify-center gap-2">
+          {([["new", "Create quotation", Plus], [null, "Smart Import", ScanLine], [null, "Use saved package", Package], [null, "Add customer", UserPlus]] as const).map(([k, l, I]) => (
+            <span key={l} data-demo={k ?? undefined} className="inline-flex h-8 items-center gap-1.5 rounded-full border bg-card ps-1.5 pe-3 text-[12px] font-medium"><span className="grid size-5 place-items-center rounded-full bg-muted"><I className="size-3" /></span>{l}</span>
+          ))}
+        </div>
+        <div className="mt-7 grid grid-cols-[1fr_230px] gap-4">
+          <div>
+            <p className="mb-1.5 text-[12px] font-semibold">Continue where you left off</p>
+            <div className="divide-y rounded-xl border bg-card">
+              {recent.map((q) => (
+                <div key={q.ref} className="flex items-center gap-3 px-3 py-2.5">
+                  <span className="grid size-8 place-items-center rounded-lg bg-primary-soft text-[10px] font-semibold text-primary">{q.title.slice(0, 2).toUpperCase()}</span>
+                  <div className="min-w-0 flex-1"><p className="truncate text-[12.5px] font-medium">{q.title}</p><p className="truncate text-[11px] text-muted-foreground">{q.ref} · {q.customer}</p></div>
+                  <StatusBadge status={q.status} />
+                </div>
+              ))}
+            </div>
+          </div>
+          <div>
+            <p className="mb-1.5 text-[12px] font-semibold">Today at a glance</p>
+            <div className="flex items-center gap-2.5 rounded-xl border bg-card px-3 py-2.5"><CircleCheck className="size-4 text-success" /><div><p className="text-[12px] font-medium">You&apos;re all caught up</p><p className="text-[10.5px] text-muted-foreground">Nothing needs you today.</p></div></div>
+          </div>
+        </div>
+      </div>
+    </AppShell>
+  );
+}
+
+// ── Dashboard (Overview): tracking ─────────────────────────────────
 const TRACK_EVENTS: { at: number; icon: LucideIcon; tone: string; text: string; when: string }[] = [
   { at: 1, icon: MessageCircle, tone: "text-[#25D366]", text: "Shared with Emma on WhatsApp", when: "09:42" },
   { at: 2, icon: Eye, tone: "text-violet-500", text: "Emma opened the proposal", when: "09:51" },
@@ -530,6 +572,7 @@ export function Screen({ s }: { s: DemoState }) {
   const layer = (on: boolean) => cn("absolute inset-0 transition-all duration-500", on ? "opacity-100" : "pointer-events-none scale-[0.985] opacity-0");
   return (
     <>
+      <div className={layer(s.screen === "home")}>{s.screen === "home" && <HomeScreen />}</div>
       <div className={layer(s.screen === "dashboard")}>{s.screen === "dashboard" && <DashboardScreen s={s} />}</div>
       <div className={layer(s.screen === "builder")}>{s.screen === "builder" && <BuilderScreen s={s} />}</div>
       <div className={layer(s.screen === "preview")}>{s.screen === "preview" && <PreviewScreen s={s} />}</div>

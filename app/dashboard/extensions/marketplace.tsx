@@ -196,7 +196,7 @@ export function Marketplace(p: MarketplaceProps) {
 
       {(tab === "discover" || tab === "installed") && (
         <div className="sticky top-14 z-20 -mx-4 mb-6 border-b bg-background/85 px-4 py-3 backdrop-blur-md sm:-mx-8 sm:px-8 lg:top-0">
-          <label className="relative flex h-10 w-full items-center rounded-lg border bg-card transition-[border-color,box-shadow] focus-within:border-ring/60 focus-within:ring-[3px] focus-within:ring-ring/15">
+          <label data-tour="mk-search" className="relative flex h-10 w-full items-center rounded-lg border bg-card transition-[border-color,box-shadow] focus-within:border-ring/60 focus-within:ring-[3px] focus-within:ring-ring/15">
             <Search className="ms-3 size-4 shrink-0 text-muted-foreground" />
             <input ref={searchRef} value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") { setQuery(""); e.currentTarget.blur(); } }}
               placeholder="Search WhatsApp, Google Calendar, payments…" aria-label="Search the marketplace" className="h-full min-w-0 flex-1 bg-transparent px-2.5 text-sm outline-none placeholder:text-muted-foreground" />
@@ -332,7 +332,7 @@ const TABS: { id: Tab; label: string; short: string; icon: typeof Compass }[] = 
 function TabBar({ tab, onChange, counts }: { tab: Tab; onChange: (t: Tab) => void; counts: { installed: number; automations: number } }) {
   const idx = TABS.findIndex((t) => t.id === tab);
   return (
-    <div role="tablist" aria-label="Marketplace sections" className="relative mb-6 grid h-11 w-full grid-cols-4 rounded-xl border bg-muted/60 p-1 md:w-[560px]"
+    <div data-tour="mk-tabs" role="tablist" aria-label="Marketplace sections" className="relative mb-6 grid h-11 w-full grid-cols-4 rounded-xl border bg-muted/60 p-1 md:w-[560px]"
       onKeyDown={(e) => {
         if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
         const next = TABS[(idx + (e.key === "ArrowRight" ? 1 : TABS.length - 1)) % TABS.length]!;
@@ -375,7 +375,7 @@ function SectionHead({ title, count, hint }: { title: string; count?: number; hi
 
 function FeaturedHero({ defs, states, onOpen }: { defs: IntegrationDef[]; states: Map<IntegrationId, IntegrationState>; onOpen: (id: IntegrationId) => void }) {
   return (
-    <section aria-label="Featured integrations" className="relative overflow-hidden rounded-2xl border bg-card">
+    <section data-tour="mk-featured" aria-label="Featured integrations" className="relative overflow-hidden rounded-2xl border bg-card">
       <div aria-hidden className="pointer-events-none absolute inset-0 opacity-90" style={{ background: "radial-gradient(60% 120% at 0% 0%, color-mix(in srgb, var(--primary) 10%, transparent), transparent 60%), radial-gradient(50% 100% at 100% 100%, color-mix(in srgb, #25D366 8%, transparent), transparent 60%)" }} />
       <div className="relative grid gap-6 p-6 sm:p-8 lg:grid-cols-[1fr_1.35fr] lg:items-center">
         <div>

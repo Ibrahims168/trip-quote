@@ -10,7 +10,7 @@ describe("safeNextPath (open-redirect protection)", () => {
   });
   it.each(["//evil.com", "/\\evil.com", "\\\\evil.com", "https://evil.com", "javascript:alert(1)", "/\t/evil.com", "", null, 42, "dashboard"])(
     "rejects %s",
-    (bad) => expect(safeNextPath(bad)).toBe("/dashboard"),
+    (bad) => expect(safeNextPath(bad)).toBe("/dashboard/start"),
   );
 });
 

@@ -3,12 +3,13 @@ import Link from "next/link";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
 import { useTheme } from "next-themes";
-import { ChevronsUpDown, Command, CreditCard, Keyboard, Loader2, LogOut, Monitor, Moon, Sparkles, Sun, UserRound } from "lucide-react";
+import { ChevronsUpDown, Command, CreditCard, GraduationCap, Keyboard, Loader2, LogOut, Monitor, Moon, Sparkles, Sun, UserRound } from "lucide-react";
 import type { SidebarDensity } from "@/lib/sidebar";
 import { Dialog } from "@/components/ui/dialog";
 import { useCommandMenu } from "@/components/app/command-menu";
 import { signOut } from "@/app/(auth)/actions";
 import { cn, initials } from "@/lib/utils";
+import { shortcutGroups } from "@/lib/shortcuts";
 
 const isTyping = (el: Element | null) => !!el && (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement || (el as HTMLElement).isContentEditable);
 
@@ -205,6 +206,9 @@ export function AccountMenu({ agencyName, userName, email, planName, collapsed, 
             <button type="button" role="menuitem" data-menu-item className={itemCls} onClick={() => { close(false); onNavigate?.(); setTimeout(() => cmd.open(), 120); }}>
               <Command className="size-4 text-muted-foreground" /><span className="flex-1">Command menu</span><span className="flex gap-0.5"><Kbd>{mod}</Kbd><Kbd>K</Kbd></span>
             </button>
+            <Link href="/dashboard/support/learn" role="menuitem" data-menu-item className={itemCls} onClick={() => { close(false); onNavigate?.(); }}>
+              <GraduationCap className="size-4 text-muted-foreground" /><span className="flex-1">Learning Center</span>
+            </Link>
             <button type="button" role="menuitem" data-menu-item className={itemCls} onClick={() => { close(false); setShortcuts(true); }}>
               <Keyboard className="size-4 text-muted-foreground" /><span className="flex-1">Keyboard shortcuts</span><Kbd>?</Kbd>
             </button>
@@ -232,19 +236,12 @@ export function AccountMenu({ agencyName, userName, email, planName, collapsed, 
   );
 }
 
-const GROUPS = (mod: string): { title: string; rows: [string[], string][] }[] => [
-  { title: "General", rows: [[[mod, "K"], "Open command menu"], [["N"], "New quotation (new customer on Customers)"], [[mod, "J"], "TripQuote AI"], [[mod, "\\"], "Collapse or expand the sidebar"], [["?"], "Show keyboard shortcuts"]] },
-  { title: "Go to", rows: [[["G", "O"], "Overview"], [["G", "Q"], "Quotations"], [["G", "C"], "Customers"], [["G", "L"], "Library"], [["G", "S"], "Branding & settings"]] },
-  { title: "On the Overview", rows: [[["P"], "Smart Paste"], [["A"], "Create with AI"], [["B"], "From a saved package"], [["U"], "Add customer"], [["M"], "Compare quotations"], [["I"], "Import a supplier offer"]] },
-  { title: "Lists & forms", rows: [[["/"], "Search the current list"], [[mod, "S"], "Save settings"], [[mod, "Enter"], "Send a support reply"], [["Esc"], "Close a panel or dialog"]] },
-];
-
 function ShortcutsDialog({ open, onClose, mod }: { open: boolean; onClose: () => void; mod: string }) {
   return (
     <Dialog wide open={open} onClose={onClose} title="Keyboard shortcuts" description="Work faster without leaving the keyboard. Letter shortcuts are ignored while you type in a field.">
       <div className="grid gap-5 sm:grid-cols-2">
-        {GROUPS(mod).map((g) => (
-          <section key={g.title} className={g.title === "Lists & forms" ? "sm:col-span-2" : undefined}>
+        {shortcutGroups(mod).map((g) => (
+          <section key={g.title}>
             <h3 className="mb-1.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{g.title}</h3>
             <ul className="divide-y rounded-lg border">
               {g.rows.map(([keys, label]) => (

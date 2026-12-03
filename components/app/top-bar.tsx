@@ -11,7 +11,7 @@ export function TopBar() {
   if (path === "/dashboard") return null;
   return (
     <div className="relative z-30 hidden h-8 lg:block">
-      <div className="absolute end-4 top-3 sm:end-6"><AiButton /></div>
+      <div data-tour="ai-button" className="absolute end-4 top-3 sm:end-6"><AiButton /></div>
     </div>
   );
 }

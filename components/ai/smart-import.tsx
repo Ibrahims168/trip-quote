@@ -105,7 +105,7 @@ export function SmartImport({ status, quotes, defaultMarkup, initialTarget }: { 
     router.push(handoffUrl(target));
   }
 
-  if (!status.available) return <AiUnavailable reason={status.reason ?? ""} code={status.reasonCode} canManage={status.canManage} />;
+  if (!status.available) return <div data-tour="si-unavailable"><AiUnavailable reason={status.reason ?? ""} code={status.reasonCode} canManage={status.canManage} /></div>;
 
   return (
     <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
@@ -120,6 +120,7 @@ export function SmartImport({ status, quotes, defaultMarkup, initialTarget }: { 
             role="button"
             tabIndex={0}
             aria-label="Upload files"
+            data-tour="si-drop"
             className={cn("grid cursor-pointer place-items-center rounded-xl border-2 border-dashed px-6 py-10 text-center transition-colors", drag ? "border-primary bg-primary-soft/60" : "hover:border-primary/40 hover:bg-muted/40")}
           >
             <input ref={input} type="file" accept={ACCEPT} multiple hidden onChange={(e) => { add([...(e.target.files ?? [])]); e.target.value = ""; }} />
@@ -140,8 +141,8 @@ export function SmartImport({ status, quotes, defaultMarkup, initialTarget }: { 
             </ul>
           )}
 
-          <Field label="Note for the AI (optional)"><Textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. “Only the return flights and the second hotel”" className="min-h-[60px]" maxLength={2000} /></Field>
-          <div className="flex items-center gap-2">
+          <Field label="Note for the AI (optional)"><Textarea data-tour="si-note" value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. “Only the return flights and the second hotel”" className="min-h-[60px]" maxLength={2000} /></Field>
+          <div data-tour="si-extract" className="flex items-center gap-2">
             {busy ? <Button variant="outline" onClick={() => abort.current?.abort()}><Square className="size-4" /> Cancel</Button> : <Button onClick={() => extract()} disabled={!files.length}><ScanLine className="size-4" /> Extract services</Button>}
             {files.length > 0 && !busy && <Button variant="ghost" onClick={() => { setFiles([]); setResult(null); setRows([]); }}>Clear</Button>}
           </div>
@@ -150,7 +151,7 @@ export function SmartImport({ status, quotes, defaultMarkup, initialTarget }: { 
         </CardContent>
       </Card>
 
-      <div className="min-w-0">
+      <div data-tour="si-results" className="min-w-0">
         {busy ? (
           <Card><CardContent className="p-5"><Thinking label="Reading your documents…" lines={5} /></CardContent></Card>
         ) : result ? (

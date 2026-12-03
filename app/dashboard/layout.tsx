@@ -9,6 +9,8 @@ import { createClient } from "@/lib/supabase/server";
 import { CopilotProvider } from "@/components/ai/copilot-context";
 import { CopilotPanel } from "@/components/ai/copilot-panel";
 import { TopBar } from "@/components/app/top-bar";
+import { OnboardingProvider } from "@/components/onboarding/provider";
+import { loadOnboarding } from "@/lib/onboarding/server";
 
 export const metadata: Metadata = { title: "Dashboard", robots: { index: false } };
 
@@ -18,6 +20,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
   const { data: ann } = await supabase.from("platform_settings").select("value").eq("key", "announcement").maybeSingle();
   const announcement = typeof ann?.value === "string" ? ann.value : "";
   const collapsed = (await cookies()).get(SIDEBAR_COOKIE)?.value === "collapsed";
+  const onboarding = ctx.agency.suspended ? null : await loadOnboarding(ctx);
+  const a = ctx.agency;
 
   if (ctx.agency.suspended) {
     return (
@@ -34,6 +38,12 @@ export default async function DashboardLayout({ children }: { children: React.Re
   return (
     <CommandMenuProvider>
       <CopilotProvider>
+        <OnboardingProvider
+          boot={onboarding!}
+          userId={ctx.userId}
+          firstName={ctx.fullName ? ctx.fullName.trim().split(/\s+/)[0]! : ""}
+          agency={{ id: a.id, name: a.name, email: a.email, phone: a.phone, whatsapp: a.whatsapp, website: a.website, address: a.address, logo_url: a.logo_url, brand_color: a.brand_color, default_currency: a.default_currency }}
+        >
         <div data-app-shell className="flex min-h-dvh flex-col bg-background lg:flex-row" style={{ ["--sidebar-w" as string]: collapsed ? "64px" : "240px" }}>
           <Sidebar agencyName={ctx.agency.name} userName={ctx.fullName} email={ctx.email} planName={ctx.plan.name} defaultCollapsed={collapsed} />
           <div data-app-main className="min-w-0 flex-1 transition-[padding] duration-[260ms] ease-[cubic-bezier(0.2,0.7,0.2,1)]">
@@ -43,6 +53,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
           </div>
         </div>
         <CopilotPanel defaultMarkup={Number(ctx.agency.default_markup ?? 15)} />
+        </OnboardingProvider>
       </CopilotProvider>
     </CommandMenuProvider>
   );

@@ -55,14 +55,14 @@ export default async function AnalyticsPage() {
   return (
     <>
       <PageHeader title="Analytics" description="How your quotations convert into bookings." />
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div data-tour="an-kpis" className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Conversion rate" value={`${s.conversionRate.toFixed(0)}%`} hint="Accepted ÷ sent" icon={Percent} />
         <StatCard label="Win rate" value={`${s.winRate.toFixed(0)}%`} hint="Accepted ÷ (accepted + rejected + expired)" icon={Trophy} />
         <StatCard label="View rate" value={ctx.plan.can.tracking ? `${s.viewRate.toFixed(0)}%` : "—"} hint={ctx.plan.can.tracking ? "Sent quotes opened by clients" : "Professional plan"} icon={Eye} />
         <StatCard label="Revenue (accepted)" value={rev.main} hint={rev.rest || undefined} icon={Wallet} />
       </div>
 
-      <Card className="mt-6">
+      <Card data-tour="an-funnel" className="mt-6">
         <CardHeader><CardTitle>Conversion funnel</CardTitle><CardDescription>All-time, across all currencies.</CardDescription></CardHeader>
         <CardContent className="space-y-3">
           {funnel.map((f) => (
@@ -78,7 +78,7 @@ export default async function AnalyticsPage() {
       </Card>
 
       {ctx.plan.can.analytics ? (
-        <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <div data-tour="an-trends" className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
           <Card>
             <CardHeader><CardTitle>Quotations created</CardTitle><CardDescription>Last 6 months</CardDescription></CardHeader>
             <CardContent><BarChart label="Quotations created" data={monthlySeries(quotes).map((m) => ({ label: m.label, value: m.created }))} /></CardContent>
@@ -114,7 +114,7 @@ export default async function AnalyticsPage() {
           </Card>
         </div>
       ) : (
-        <div className="mt-6"><UpgradeNotice feature="Advanced analytics (trends, destinations, profit)" plan="Business" /></div>
+        <div data-tour="an-trends" className="mt-6"><UpgradeNotice feature="Advanced analytics (trends, destinations, profit)" plan="Business" /></div>
       )}
     </>
   );

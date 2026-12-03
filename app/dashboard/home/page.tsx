@@ -4,12 +4,15 @@ import { createClient } from "@/lib/supabase/server";
 import { getExtensions } from "@/lib/extensions/server";
 import { followUpConfig } from "@/lib/extensions/state";
 import { getAiStatus } from "@/lib/ai/status";
-import { buildActionCenter } from "@/lib/dashboard/metrics";
+import { buildActionCenter, buildAgenda } from "@/lib/dashboard/metrics";
 import { loadDashboardPrefs, loadFollowUps } from "@/lib/dashboard/server";
 import { loadHomePrefs, loadHomeQuotes } from "@/lib/home/server";
-import { continueItems, glanceItems, homeStage, onboardingSteps, type HomeCustomer, type HomePackage } from "@/lib/home/model";
+import { continueItems, reminderItems, homeStage, onboardingSteps, type HomeCustomer, type HomePackage } from "@/lib/home/model";
 import { exampleCommands } from "@/lib/home/intent";
+import { cookies } from "next/headers";
+import { TZ_COOKIE, greetingFor, hourIn, todayIn } from "@/lib/home/prefs";
 import { HomeWorkspace } from "@/components/home/home-workspace";
+import { loadChecklistFacts } from "@/lib/onboarding/server";
 
 export const metadata: Metadata = { title: "Home" };
 export const dynamic = "force-dynamic";
@@ -18,9 +21,12 @@ export default async function HomePage() {
   const ctx = await requireAgency();
   const supabase = await createClient();
   const now = new Date();
-  const in7 = new Date(now.getTime() + 7 * 86_400_000).toISOString().slice(0, 10);
+  const tz = (await cookies()).get(TZ_COOKIE)?.value;
+  const today = todayIn(tz, now);
+  const plus = (iso: string, d: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + d * 86_400_000).toISOString().slice(0, 10);
+  const in7 = plus(today, 7);
 
-  const [quotes, followUps, dash, saved, ext, ai, changeRes, packagesRes, customersRes, customerCount, connections] = await Promise.all([
+  const [quotes, followUps, dash, saved, ext, ai, changeRes, packagesRes, customersRes, customerCount, connections, checklist] = await Promise.all([
     loadHomeQuotes(),
     loadFollowUps(in7),
     loadDashboardPrefs(ctx.userId),
@@ -32,6 +38,7 @@ export default async function HomePage() {
     supabase.from("customers").select("id, full_name, email, phone, updated_at").order("updated_at", { ascending: false }).limit(6),
     supabase.from("customers").select("id", { count: "exact", head: true }),
     supabase.from("integration_connections").select("id", { count: "exact", head: true }),
+    loadChecklistFacts(ctx),
   ]);
 
   const fu = followUpConfig(ext.map);
@@ -42,7 +49,9 @@ export default async function HomePage() {
     can: { tracking: ctx.plan.can.tracking && fu.tracking, followUps: fu.followUps, viewedDays: fu.viewedDays, unopenedDays: fu.unopenedDays },
   });
   // Respect items the user resolved or snoozed in the Overview's Action Center.
-  const glance = glanceItems(actions, dash.prefs?.dismissed ?? {}, 4);
+  const reminders = reminderItems(actions, dash.prefs?.dismissed ?? {}, today, 3);
+  // The next 7 days: departures, returns, expiries and follow-ups (payments stay on Overview — Home shows no money).
+  const agenda = buildAgenda({ quotes, followUps, payments: [], from: today, to: plus(today, 6), today, includeOverdue: false }).filter((e) => e.kind !== "payment");
 
   const steps = onboardingSteps({
     agency: ctx.agency,
@@ -65,8 +74,12 @@ export default async function HomePage() {
   for (const q of quotes.slice(0, 200)) if (q.destination?.trim()) freq.set(q.destination.trim(), (freq.get(q.destination.trim()) ?? 0) + 1);
   const destinations = [...freq.entries()].sort((a, b) => b[1] - a[1]).map(([d]) => d);
 
+  const hour = hourIn(tz, now);
+
   return (
     <HomeWorkspace
+      initialGreeting={hour === null ? null : greetingFor(hour)}
+      initialDate={hour === null ? null : new Intl.DateTimeFormat("en-US", { weekday: "long", day: "numeric", month: "long", timeZone: tz }).format(now)}
       agencyId={ctx.agency.id}
       firstName={ctx.fullName ? ctx.fullName.trim().split(/\s+/)[0]! : ""}
       stage={stage}
@@ -74,8 +87,10 @@ export default async function HomePage() {
       prefsSynced={saved.synced}
       examples={exampleCommands(destinations)}
       items={items}
-      glance={glance}
-      steps={steps}
+      reminders={reminders}
+      agenda={agenda}
+      today={tz && hour !== null ? today : null}
+      checklist={checklist}
       ai={{
         available: Boolean(ai?.available),
         reason: ai?.reason ?? null,

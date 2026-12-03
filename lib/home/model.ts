@@ -42,6 +42,11 @@ export function homeStage(input: { quotes: DashQuote[]; steps: OnboardingStep[];
 export type ContinueType = "draft" | "quote" | "package" | "customer";
 export interface ContinueItem {
   key: string;
+  /** Underlying record id (quote, library item or customer). */
+  id: string;
+  /** Customer page link for quotations that have been shared. */
+  publicPath?: string | null;
+  customerId?: string | null;
   type: ContinueType;
   title: string;
   subtitle: string;
@@ -78,6 +83,9 @@ export function continueItems(input: { quotes: HomeQuote[]; packages: HomePackag
     const st = STATUS[s] ?? { label: s, tone: "neutral" as const };
     items.push({
       key: `q:${q.id}`,
+      id: q.id,
+      publicPath: draft ? null : `/q/${q.public_token}`,
+      customerId: q.customer_id,
       type: draft ? "draft" : "quote",
       title: q.title || q.reference,
       subtitle: [q.reference, q.customer?.full_name, q.destination].filter(Boolean).join(" · "),
@@ -93,6 +101,7 @@ export function continueItems(input: { quotes: HomeQuote[]; packages: HomePackag
   for (const p of input.packages.slice(0, 6)) {
     items.push({
       key: `p:${p.id}`,
+      id: p.id,
       type: "package",
       title: p.title,
       subtitle: p.summary || p.data?.destination || "Saved package",
@@ -108,6 +117,8 @@ export function continueItems(input: { quotes: HomeQuote[]; packages: HomePackag
   for (const c of input.customers.slice(0, 6)) {
     items.push({
       key: `c:${c.id}`,
+      id: c.id,
+      customerId: c.id,
       type: "customer",
       title: c.full_name,
       subtitle: [c.email, c.phone].filter(Boolean).join(" · ") || "Customer",
@@ -152,6 +163,27 @@ export function glanceItems(actions: ActionItem[], dismissed: Record<string, str
     detail: a.detail,
     href: a.quote ? `/dashboard/quotes/${a.quote.id}` : "/dashboard#actions",
     tone: a.kind === "changes" ? "info" : a.kind === "departure" || a.kind === "accepted" ? "success" : a.urgency === "now" ? "danger" : "warn",
+  }));
+  return { items, more: Math.max(0, relevant.length - items.length) };
+}
+
+/**
+ * Reminders for Home's right column: things that need a decision rather than a
+ * date (those live in the agenda) — customer change requests, fresh acceptances
+ * to confirm, and overdue follow-ups.
+ */
+export function reminderItems(actions: ActionItem[], dismissed: Record<string, string>, today: string, limit = 3): { items: GlanceItem[]; more: number } {
+  const relevant = actions.filter((a) => {
+    if (dismissed[a.key]) return false;
+    if (a.kind === "changes" || a.kind === "accepted") return true;
+    if (a.kind === "follow_up") return Boolean(a.due && a.due < today);
+    if (a.kind === "expiring") return a.urgency === "now" && a.due === today; // expires today: act now
+    return false;
+  });
+  const items = relevant.slice(0, limit).map<GlanceItem>((a) => ({
+    key: a.key, kind: a.kind as GlanceItem["kind"], title: a.title, detail: a.detail,
+    href: a.quote ? `/dashboard/quotes/${a.quote.id}` : "/dashboard#actions",
+    tone: a.kind === "changes" ? "info" : a.kind === "accepted" ? "success" : "danger",
   }));
   return { items, more: Math.max(0, relevant.length - items.length) };
 }

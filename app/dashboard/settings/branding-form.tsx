@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { useOnboardingOptional } from "@/components/onboarding/provider";
 import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
 import type { LucideIcon } from "lucide-react";
@@ -104,6 +105,7 @@ const initialForm = (agency: Agency) => ({
 });
 
 export function BrandingForm({ agency, can, readOnly, children, multiLanguage = true }: { agency: Agency; can: PlanDef["can"]; readOnly: boolean; children?: React.ReactNode; multiLanguage?: boolean }) {
+  const onboarding = useOnboardingOptional();
   const [saved, setSaved] = useState(() => initialForm(agency));
   const [f, setF] = useState(saved);
   const [pending, start] = useTransition();
@@ -120,10 +122,11 @@ export function BrandingForm({ agency, can, readOnly, children, multiLanguage = 
     const payload = { ...f, ...(prefsReady ? {} : { default_valid_days: undefined, min_margin: undefined, default_show_item_prices: undefined, quote_prefix: undefined }) };
     start(async () => {
       const r = await saveBranding(payload);
-      if (r.ok) { setSaved(f); toast.success("Settings saved"); }
+      // Saving settings confirms the preferred currency (the Getting started checklist counts it).
+      if (r.ok) { setSaved(f); toast.success("Settings saved"); onboarding?.confirm("currency"); }
       else toast.error(r.error);
     });
-  }, [f, prefsReady, readOnly]);
+  }, [f, prefsReady, readOnly, onboarding]);
 
   // Ctrl/⌘+S saves; warn before leaving with unsaved changes
   useEffect(() => {

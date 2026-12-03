@@ -3,7 +3,7 @@ import { useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { LucideIcon } from "lucide-react";
 import {
-  BarChart3, CalendarDays, House, ClipboardPaste, Columns2, CornerDownLeft, CreditCard, FileText, LayoutDashboard, Library, LifeBuoy, Loader2, Palette, Plus, Puzzle, ScanLine, Search, Settings2, Sparkles, User, Users,
+  BarChart3, CalendarDays, Compass, FlaskConical, GraduationCap, House, ClipboardPaste, Rocket, Columns2, CornerDownLeft, CreditCard, FileText, LayoutDashboard, Library, LifeBuoy, Loader2, Palette, Plus, Puzzle, ScanLine, Search, Settings2, Sparkles, User, Users,
 } from "lucide-react";
 import { commandSearch, type CommandResult } from "@/app/dashboard/command-actions";
 import { readRecent } from "@/lib/recent";
@@ -17,7 +17,7 @@ interface Action {
   icon: LucideIcon;
   href: string;
   shortcut?: string;
-  group: "Create" | "Go to" | "Results" | "Recent" | "Recently opened";
+  group: "Create" | "Go to" | "Learn" | "Results" | "Recent" | "Recently opened";
 }
 
 const STATIC: Action[] = [
@@ -38,6 +38,12 @@ const STATIC: Action[] = [
   { id: "go-support", label: "Support", icon: LifeBuoy, href: "/dashboard/support", group: "Go to" },
   { id: "go-settings", label: "Branding & settings", icon: Palette, href: "/dashboard/settings", shortcut: "G S", group: "Go to" },
   { id: "go-billing", label: "Plan & billing", icon: CreditCard, href: "/dashboard/billing", group: "Go to" },
+  // Learning — shown when searching ("tour", "learn", "guide", "practice", "setup"…).
+  { id: "learn", label: "Learning Center — guides & tours", icon: GraduationCap, href: "/dashboard/support/learn", group: "Learn" },
+  { id: "tour-home", label: "Take a tour of your workspace", icon: Compass, href: "/dashboard/home?tour=home", group: "Learn" },
+  { id: "tour-first-quote", label: "Guided tour: create your first quotation", icon: Compass, href: "/dashboard/quotes/new?tour=first-quote", group: "Learn" },
+  { id: "tour-practice", label: "Practice quotation with sample data (tour)", icon: FlaskConical, href: "/dashboard/quotes/new?practice=1&tour=first-quote-practice", group: "Learn" },
+  { id: "setup", label: "Open the setup assistant", icon: Rocket, href: "/dashboard/home?onboarding=1", group: "Learn" },
 ];
 
 const RESULT_ICON: Record<CommandResult["type"], LucideIcon> = { quote: FileText, customer: User, library: Library };

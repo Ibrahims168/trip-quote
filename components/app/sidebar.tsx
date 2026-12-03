@@ -114,6 +114,7 @@ function NavLink({ n, collapsed, compact, active, dot, onNavigate }: { n: NavIte
       <Link
         href={n.href}
         onClick={onNavigate}
+        data-tour={`nav:${n.href === "/dashboard" ? "overview" : n.href.split("/").pop()}`}
         aria-current={active ? "page" : undefined}
         aria-label={collapsed ? n.label : undefined}
         className={cn(
@@ -276,6 +277,7 @@ function SidebarBody({ collapsed, onNavigate, agencyName, userName, email, planN
       </div>
 
       <nav
+        data-tour="sidebar-nav"
         ref={navRef}
         aria-label="Dashboard"
         className={cn(

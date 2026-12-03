@@ -9,14 +9,18 @@ import { Segmented } from "@/components/ui/choice";
 import { cn } from "@/lib/utils";
 import { readRecent } from "@/lib/recent";
 import {
-  DEFAULT_HOME_PREFS, DEFAULT_SHORTCUTS, HOME_SECTIONS, HOME_SECTION_IDS, greetingFor, homePrefsKey, normalizeHomePrefs,
+  DEFAULT_HOME_PREFS, DEFAULT_SHORTCUTS, HOME_SECTIONS, TZ_COOKIE, HOME_SECTION_IDS, greetingFor, homePrefsKey, normalizeHomePrefs,
   type HomePrefs, type HomeSectionId, type Landing,
 } from "@/lib/home/prefs";
-import type { ContinueItem, GlanceItem, HomeStage, OnboardingStep } from "@/lib/home/model";
+import type { ContinueItem, GlanceItem, HomeStage } from "@/lib/home/model";
+import type { ChecklistFacts } from "@/lib/onboarding/checklist";
+import { ChecklistCard } from "@/components/onboarding/checklist-card";
+import { useOnboarding } from "@/components/onboarding/provider";
+import type { AgendaEvent } from "@/lib/dashboard/metrics";
 import { saveHomePrefs, homeCustomersByIds } from "@/app/dashboard/home/actions";
 import { CommandCenter, type CommandApi, type HomeAi } from "./command-center";
-import { Shortcuts } from "./shortcuts";
-import { ContinueSection, GlanceSection, OnboardingSection } from "./sections";
+import { CARD_COUNT, Shortcuts } from "./shortcuts";
+import { AgendaCard, PinnedTools, RecentWork, RemindersCard } from "./sections";
 
 export interface HomeWorkspaceProps {
   agencyId: string;
@@ -26,23 +30,36 @@ export interface HomeWorkspaceProps {
   prefsSynced: boolean;
   examples: string[];
   items: ContinueItem[];
-  glance: { items: GlanceItem[]; more: number };
-  steps: OnboardingStep[];
+  reminders: { items: GlanceItem[]; more: number };
+  agenda: AgendaEvent[];
+  /** Today in the viewer's timezone when known (else the client works it out). */
+  today: string | null;
+  /** Real activity behind the Getting started checklist. */
+  checklist: ChecklistFacts;
   ai: HomeAi;
+  /** Greeting computed on the server from the remembered timezone (null on a first visit). */
+  initialGreeting: string | null;
+  /** "Thursday, December 3" in the viewer's timezone (null on a first visit). */
+  initialDate: string | null;
 }
 
 export function HomeWorkspace(p: HomeWorkspaceProps) {
   const [prefs, setPrefs] = useState<HomePrefs>(() => p.savedPrefs ?? normalizeHomePrefs(null));
   const [where, setWhere] = useState<"account" | "device">(p.prefsSynced ? "account" : "device");
   const [customize, setCustomize] = useState(false);
-  const [hello, setHello] = useState<string | null>(null);
+  const [hello, setHello] = useState<string | null>(p.initialGreeting);
+  const [dateLabel, setDateLabel] = useState<string | null>(p.initialDate);
   const [items, setItems] = useState(p.items);
   const cmd = useRef<CommandApi>(null);
   const saveTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const key = homePrefsKey(p.agencyId);
 
   // Greeting in the viewer's local time (computed after mount so server and client agree).
-  useEffect(() => { setHello(greetingFor(new Date().getHours())); }, []);
+  useEffect(() => {
+    setHello(greetingFor(new Date().getHours()));
+    setDateLabel(new Date().toLocaleDateString("en-US", { weekday: "long", day: "numeric", month: "long" }));
+    try { document.cookie = `${TZ_COOKIE}=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)}; path=/; max-age=31536000; samesite=lax`; } catch { /* ignore */ }
+  }, []);
 
   // Device copy wins only when the account has nothing (or the migration isn't applied yet).
   useEffect(() => {
@@ -59,7 +76,7 @@ export function HomeWorkspace(p: HomeWorkspaceProps) {
       if (!live || !rows.length) return;
       const now = Date.now();
       const opened: ContinueItem[] = rows.map((c, i) => ({
-        key: `c:${c.id}`, type: "customer", title: c.full_name, subtitle: [c.email, c.phone].filter(Boolean).join(" · ") || "Customer",
+        key: `c:${c.id}`, id: c.id, customerId: c.id, type: "customer", title: c.full_name, subtitle: [c.email, c.phone].filter(Boolean).join(" · ") || "Customer",
         status: "Recently opened", tone: "neutral", href: `/dashboard/customers/${c.id}`, action: "View",
         // Keep the device's order; place them just behind work edited in the last few hours.
         at: new Date(Math.max(Date.parse(c.updated_at), now - 6 * 3_600_000 - i * 60_000)).toISOString(), image: null, label: c.full_name,
@@ -85,56 +102,61 @@ export function HomeWorkspace(p: HomeWorkspaceProps) {
 
   const show = (s: HomeSectionId) => !prefs.hidden.includes(s);
   const compact = prefs.density === "compact";
-  const showOnboarding = show("onboarding") && !prefs.onboardingDismissed && p.steps.some((s) => !s.done) && p.stage === "new";
+  const ob = useOnboarding();
+  // New people (and anyone who restarted onboarding) get the checklist; long-time users aren't nagged with it.
+  const showOnboarding = show("onboarding") && !prefs.onboardingDismissed && (p.stage === "new" || ob.state.wizard.status !== "not_needed");
   const resume = useMemo(() => (p.stage === "returning" ? p.items.find((i) => i.type === "draft") : undefined), [p.stage, p.items]);
+  const onAction = (a: "attach" | "package") => (a === "attach" ? cmd.current?.attach() : cmd.current?.choosePackage());
+  const extraTools = show("shortcuts") ? prefs.shortcuts.slice(CARD_COUNT) : [];
   const name = p.firstName;
+  const gap = compact ? "gap-3" : "gap-4";
 
-  const side = (
-    <>
-      {showOnboarding && <OnboardingSection steps={p.steps} delay={260} onDismiss={() => { update((x) => ({ ...x, onboardingDismissed: true })); toast("Getting started hidden", { description: "Bring it back from Customize.", action: { label: "Undo", onClick: () => update((x) => ({ ...x, onboardingDismissed: false })) } }); }} />}
-      {show("glance") && <GlanceSection items={p.glance.items} more={p.glance.more} delay={300} />}
-    </>
-  );
-  const hasSide = showOnboarding || show("glance");
+  // Right column adapts to what exists: onboarding (new workspaces), the week, reminders (only when any), extra pinned tools.
+  const side = [
+    showOnboarding && <ChecklistCard key="onb" facts={p.checklist} delay={260} />,
+    show("agenda") && <AgendaCard key="agenda" events={p.agenda} today={p.today} delay={280} />,
+    show("glance") && p.reminders.items.length > 0 && <RemindersCard key="rem" items={p.reminders.items} more={p.reminders.more} delay={320} />,
+    extraTools.length > 0 && <PinnedTools key="tools" ids={extraTools} onAction={onAction} delay={340} />,
+  ].filter(Boolean);
+  const hasSide = side.length > 0;
 
   return (
-    <div className={cn("relative mx-auto w-full max-w-[1080px]", compact ? "pb-6" : "pb-10")}>
-      <div className="absolute end-0 -top-1 z-10 sm:top-0">
-        <Button variant="ghost" size="sm" onClick={() => setCustomize(true)} className="text-muted-foreground" aria-label="Customize Home">
-          <SlidersHorizontal className="size-3.5" /><span className="hidden sm:inline">Customize</span>
-        </Button>
-      </div>
-
-      {/* Welcome + command center: one calm, centred column. */}
-      <div className={cn("mx-auto max-w-[720px]", compact ? "pt-4 [@media(min-height:820px)]:pt-8" : "pt-6 [@media(min-height:820px)]:pt-12")}>
-        <header className="animate-fade-up text-center motion-reduce:animate-none">
-          <h1 className={cn("font-semibold tracking-tight text-balance", compact ? "text-[22px]" : "text-2xl sm:text-[28px]")}>
-            <span className={cn("transition-opacity duration-300", hello ? "opacity-100" : "opacity-0")}>{hello ?? "Hello"}</span>{name ? `, ${name}` : ""}
-          </h1>
-          <p className="mt-1.5 text-[15px] text-muted-foreground">What would you like to do today?</p>
-        </header>
-
-        <div className={cn("animate-fade-up motion-reduce:animate-none", compact ? "mt-4" : "mt-6")} style={{ animationDelay: "60ms" }}>
-          <CommandCenter ai={p.ai} examples={p.examples} apiRef={cmd} />
+    <div data-home className={cn("mx-auto flex w-full max-w-[1120px] flex-col", gap, compact ? "pb-4" : "pb-8")}>
+      {/* Welcome: date, greeting and the command center on a faintly tinted panel. */}
+      <section aria-labelledby="home-hello" className={cn("home-welcome home-card animate-fade-up motion-reduce:animate-none", compact ? "px-4 py-4 sm:px-6" : "px-4 py-5 sm:px-8 [@media(min-height:860px)]:py-7")}>
+        <div className="absolute end-2.5 top-2.5 z-20">
+          <Button variant="ghost" size="sm" onClick={() => setCustomize(true)} className="h-7 gap-1.5 px-2 text-[12px] text-muted-foreground hover:bg-card/80" aria-label="Customize Home" data-tour="home-customize">
+            <SlidersHorizontal className="size-3.5" /><span className="hidden sm:inline">Customize</span>
+          </Button>
         </div>
+        <div className="mx-auto max-w-[700px]">
+          <header className="text-center">
+            <p className={cn("text-[11.5px] font-medium tracking-[0.08em] text-primary/80 uppercase transition-opacity duration-300", dateLabel ? "opacity-100" : "opacity-0")}>{dateLabel ?? "Today"}</p>
+            {/* The greeting depends on the viewer's clock: rendered server-side when the timezone is known, else it fades in. */}
+            <h1 id="home-hello" className={cn("mt-1 font-semibold tracking-[-0.02em] text-balance transition-opacity duration-300", compact ? "text-[22px]" : "text-[24px] sm:text-[28px]", hello ? "opacity-100" : "opacity-0")}>
+              {hello ?? "Welcome"}{name ? `, ${name}` : ""}
+            </h1>
+            <p className="mt-1 text-[14px] text-muted-foreground">What would you like to do today?</p>
+          </header>
 
-        {resume && (
-          <p className="mt-3 animate-fade-up text-center text-[13px] text-muted-foreground motion-reduce:animate-none" style={{ animationDelay: "100ms" }}>
-            You were working on <Link href={resume.href} className="font-medium text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground">{resume.title}</Link> — pick up where you left off.
-          </p>
-        )}
-
-        {show("shortcuts") && (
-          <div className={cn(compact ? "mt-4" : "mt-5")}>
-            <Shortcuts ids={prefs.shortcuts} onChange={(ids) => update((x) => ({ ...x, shortcuts: ids }))} onAction={(a) => (a === "attach" ? cmd.current?.attach() : cmd.current?.choosePackage())} />
+          <div data-tour="home-command" className={cn(compact ? "mt-3.5" : "mt-4 [@media(min-height:860px)]:mt-5")}>
+            <CommandCenter ai={p.ai} examples={p.examples} apiRef={cmd} />
           </div>
-        )}
-      </div>
+
+          {resume && (
+            <p className="mt-2.5 text-center text-[12.5px] text-muted-foreground">
+              You were working on <Link href={resume.href} className="font-medium text-foreground underline decoration-primary/30 underline-offset-4 transition-colors hover:decoration-primary">{resume.title}</Link> — pick up where you left off.
+            </p>
+          )}
+        </div>
+      </section>
+
+      {show("shortcuts") && <Shortcuts ids={prefs.shortcuts} onChange={(ids) => update((x) => ({ ...x, shortcuts: ids }))} onAction={onAction} />}
 
       {(show("continue") || hasSide) && (
-        <div className={cn("grid items-start", compact ? "mt-6 gap-4" : "mt-8 gap-6 [@media(min-height:820px)]:mt-10", show("continue") && hasSide && "lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_340px]")}>
-          {show("continue") && <ContinueSection items={items} stage={p.stage} compact={compact} delay={200} />}
-          {hasSide && <div className={cn("grid items-start", compact ? "gap-4" : "gap-6", !show("continue") && "sm:grid-cols-2")}>{side}</div>}
+        <div className={cn("grid items-start", gap, show("continue") && hasSide && "lg:grid-cols-[minmax(0,2fr)_minmax(300px,1fr)]")}>
+          {show("continue") && <RecentWork items={items} stage={p.stage} compact={compact} delay={200} />}
+          {hasSide && <div className={cn("grid min-w-0 items-start", gap, !show("continue") && "md:grid-cols-2", show("continue") && "md:max-lg:grid-cols-2")}>{side}</div>}
         </div>
       )}
 
@@ -144,6 +166,8 @@ export function HomeWorkspace(p: HomeWorkspaceProps) {
 }
 
 function CustomizeDialog({ open, onClose, prefs, update, where, stage }: { open: boolean; onClose: () => void; prefs: HomePrefs; update: (fn: (x: HomePrefs) => HomePrefs) => void; where: "account" | "device"; stage: HomeStage }) {
+  const ob = useOnboarding();
+  const checklistDismissed = ob.state.checklist.dismissed;
   const toggle = (s: HomeSectionId) => update((x) => {
     const hidden = x.hidden.includes(s) ? x.hidden.filter((h) => h !== s) : [...x.hidden, s];
     return { ...x, hidden, ...(s === "onboarding" && !hidden.includes(s) ? { onboardingDismissed: false } : {}) };
@@ -161,19 +185,19 @@ function CustomizeDialog({ open, onClose, prefs, update, where, stage }: { open:
           <legend className="mb-2 text-[13px] font-semibold">Sections</legend>
           <ul className="divide-y rounded-lg border">
             {HOME_SECTION_IDS.map((s) => {
-              const on = !prefs.hidden.includes(s) && !(s === "onboarding" && prefs.onboardingDismissed);
+              const on = !prefs.hidden.includes(s) && !(s === "onboarding" && (prefs.onboardingDismissed || checklistDismissed));
               return (
                 <li key={s} className="flex items-center gap-3 px-3 py-2.5">
                   <span className="min-w-0 flex-1">
                     <span className="block text-[13px] font-medium">{HOME_SECTIONS[s].title}</span>
                     <span className="block text-xs text-muted-foreground">{HOME_SECTIONS[s].description}{s === "onboarding" && stage !== "new" ? " · shown to new workspaces" : ""}</span>
                   </span>
-                  <Switch checked={on} onChange={() => (s === "onboarding" && prefs.onboardingDismissed ? update((x) => ({ ...x, onboardingDismissed: false, hidden: x.hidden.filter((h) => h !== s) })) : toggle(s))} label={`Show ${HOME_SECTIONS[s].title}`} />
+                  <Switch checked={on} onChange={() => { if (s === "onboarding" && !on) ob.update((x) => ({ ...x, checklist: { ...x.checklist, dismissed: false } })); if (s === "onboarding" && (prefs.onboardingDismissed || checklistDismissed)) update((x) => ({ ...x, onboardingDismissed: false, hidden: x.hidden.filter((h) => h !== s) })); else toggle(s); }} label={`Show ${HOME_SECTIONS[s].title}`} />
                 </li>
               );
             })}
           </ul>
-          <p className="mt-1.5 text-xs text-muted-foreground">Edit shortcuts with the pencil next to them on Home.</p>
+          <p className="mt-1.5 text-xs text-muted-foreground">Pin, reorder or replace shortcuts with “Customize” beside Quick actions.</p>
         </fieldset>
 
         <div className="flex flex-wrap items-center justify-between gap-3">

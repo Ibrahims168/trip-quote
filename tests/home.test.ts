@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { exampleCommands, looksLikeSupplierText, resolvePeriod, routeCommand } from "@/lib/home/intent";
 import { DEFAULT_HOME_PREFS, MAX_SHORTCUTS, greetingFor, mergeWorkspacePrefs, normalizeHomePrefs, pickWorkspacePrefs } from "@/lib/home/prefs";
-import { continueItems, glanceItems, homeStage, initialsOf, onboardingSteps, orderContinue } from "@/lib/home/model";
+import { continueItems, glanceItems, homeStage, initialsOf, onboardingSteps, orderContinue, reminderItems } from "@/lib/home/model";
 import { buildActionCenter, type DashQuote } from "@/lib/dashboard/metrics";
 import { safeNextPath } from "@/lib/safe-redirect";
 
@@ -156,9 +156,33 @@ describe("home adaptive model", () => {
     expect(glanceItems(actions, { [g.items[0]!.key]: day(1) }).items).toHaveLength(1);
   });
 
+  it("keeps reminders to decisions, leaving dated items to the agenda", () => {
+    const today = day(0);
+    const actions = buildActionCenter({
+      quotes: [q({ valid_until: day(2) }), q({ status: "accepted", responded_at: ago(1), start_date: day(40) })],
+      changeRequests: new Map(),
+      followUps: [{ id: "late", due_date: day(-2), note: null, quote_id: null, customer_id: null }, { id: "today", due_date: today, note: null, quote_id: null, customer_id: null }],
+      payments: [], now: NOW, can: { tracking: true, followUps: true, viewedDays: 3, unopenedDays: 3 },
+    });
+    const r = reminderItems(actions, {}, today);
+    expect(r.items.map((i) => i.kind).sort()).toEqual(["accepted", "follow_up"]);
+    expect(r.items.find((i) => i.kind === "follow_up")!.key).toBe("followup:late");
+  });
+
   it("makes clean initials for thumbnails", () => {
     expect(initialsOf("Bangkok, Thailand")).toBe("BT");
     expect(initialsOf("Bali")).toBe("BA");
     expect(initialsOf("—")).toBe("·");
+  });
+});
+
+describe("server-side greeting", () => {
+  it("reads the hour in the remembered timezone and rejects junk", async () => {
+    const { hourIn } = await import("@/lib/home/prefs");
+    const at = new Date("2026-12-03T06:30:00Z");
+    expect(hourIn("Asia/Jerusalem", at)).toBe(8);
+    expect(hourIn("America/New_York", at)).toBe(1);
+    expect(hourIn("not a zone; drop", at)).toBeNull();
+    expect(hourIn(undefined, at)).toBeNull();
   });
 });

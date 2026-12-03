@@ -27,8 +27,8 @@ export function AiHub({ status, currency, quotes }: { status: AiStatus; currency
   return (
     <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_300px]">
       <div className="min-w-0 space-y-4">
-        {!status.available && <AiUnavailable reason={status.reason ?? ""} code={status.reasonCode} canManage={status.canManage} />}
-        <div role="tablist" aria-label="AI tools" className="grid gap-2 sm:grid-cols-3">
+        {!status.available && <div data-tour="ai-unavailable"><AiUnavailable reason={status.reason ?? ""} code={status.reasonCode} canManage={status.canManage} /></div>}
+        <div data-tour="ai-tabs" role="tablist" aria-label="AI tools" className="grid gap-2 sm:grid-cols-3">
           {TABS.map((t) => (
             <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)} className={cn("flex items-start gap-3 rounded-xl border bg-card p-3 text-start transition-[border-color,box-shadow]", tab === t.id ? "border-primary/50 shadow-[0_0_0_3px_color-mix(in_srgb,var(--primary)_10%,transparent)]" : "hover:border-primary/30")}>
               <span className={cn("grid size-8 shrink-0 place-items-center rounded-lg", tab === t.id ? "bg-primary text-primary-foreground" : "bg-primary-soft text-primary")}><t.icon className="size-4" /></span>
@@ -36,7 +36,7 @@ export function AiHub({ status, currency, quotes }: { status: AiStatus; currency
             </button>
           ))}
         </div>
-        <Card className={cn(!status.available && "pointer-events-none opacity-60")} aria-disabled={!status.available}>
+        <Card data-tour="ai-workspace" className={cn(!status.available && "pointer-events-none opacity-60")} aria-disabled={!status.available}>
           <CardContent className="p-5 sm:p-6">
             {tab === "builder" && <QuoteDraftTool currency={currency} />}
             {tab === "itinerary" && <ItineraryTool quotes={quotes} />}
@@ -56,7 +56,7 @@ export function AiHub({ status, currency, quotes }: { status: AiStatus; currency
       </div>
 
       <aside className="space-y-4">
-        <Card>
+        <Card data-tour="ai-status">
           <CardContent className="space-y-3 p-4">
             <p className="flex items-center gap-2 text-sm font-semibold"><Sparkles className="size-4 text-[#7c6cf0]" /> Status</p>
             <dl className="space-y-1.5 text-[13px]">

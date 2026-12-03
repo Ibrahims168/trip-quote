@@ -33,7 +33,7 @@ export function CalendarView({ year, month, gridStart, events, calendar }: { yea
           <h1 className="flex items-center gap-2 text-xl font-semibold tracking-tight"><CalendarDays className="size-5 text-muted-foreground" /> Calendar</h1>
           <p className="mt-0.5 text-[13px] text-muted-foreground">Departures, returns, follow-ups, payment deadlines and quotation expiry dates — from your own records.</p>
         </div>
-        <div className="flex items-center gap-1.5">
+        <div data-tour="cal-month" className="flex items-center gap-1.5">
           <Link href={`/dashboard/calendar?month=${prev}`} aria-label="Previous month" className="grid size-8 place-items-center rounded-lg border bg-card text-muted-foreground hover:text-foreground"><ChevronLeft className="size-4" /></Link>
           <p className="min-w-[132px] text-center text-sm font-semibold" aria-live="polite">{title}</p>
           <Link href={`/dashboard/calendar?month=${next}`} aria-label="Next month" className="grid size-8 place-items-center rounded-lg border bg-card text-muted-foreground hover:text-foreground"><ChevronRight className="size-4" /></Link>
@@ -41,7 +41,7 @@ export function CalendarView({ year, month, gridStart, events, calendar }: { yea
         </div>
       </header>
 
-      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Show event types">
+      <div data-tour="cal-filters" className="flex flex-wrap gap-1.5" role="group" aria-label="Show event types">
         {KINDS.map((k) => {
           const on = kinds.has(k);
           const meta = AGENDA_KIND[k];
@@ -55,7 +55,7 @@ export function CalendarView({ year, month, gridStart, events, calendar }: { yea
       </div>
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
-        <div className="overflow-hidden rounded-xl border bg-card">
+        <div data-tour="cal-grid" className="overflow-hidden rounded-xl border bg-card">
           <div className="grid grid-cols-7 border-b bg-muted/40 text-center text-[11px] font-medium text-muted-foreground">
             {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => <div key={d} className="py-2">{d}</div>)}
           </div>
@@ -83,7 +83,7 @@ export function CalendarView({ year, month, gridStart, events, calendar }: { yea
           </div>
         </div>
 
-        <aside className="flex flex-col overflow-hidden rounded-xl border bg-card" aria-label="Agenda">
+        <aside data-tour="cal-agenda" className="flex flex-col overflow-hidden rounded-xl border bg-card" aria-label="Agenda">
           <div className="flex h-11 items-center justify-between border-b px-4">
             <h2 className="text-[13.5px] font-semibold">{selected ? dayLabel(selected, today) : "Coming up this month"}</h2>
             {selected && <button type="button" onClick={() => setSelected(null)} className="text-xs text-muted-foreground hover:text-foreground">Clear</button>}

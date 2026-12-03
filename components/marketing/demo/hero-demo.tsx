@@ -38,7 +38,7 @@ const chip = (group: string, label: string) => `[data-demo="${group}"] [role=rad
 
 const SCENES: Scene[] = [
   { // 1 · workspace
-    ms: 2200, enter: { screen: "dashboard", track: 0 }, end: {},
+    ms: 2200, enter: { screen: "home", track: 0 }, end: {},
     run: async (a) => {
       a.note({ id: "enquiry", icon: Inbox, title: "New customer enquiry", body: "Emma Clarke · Thailand · 2 travelers · 7 nights", top: "14%", tone: "primary" }, 3200);
       await a.wait(1600);
@@ -49,7 +49,7 @@ const SCENES: Scene[] = [
     run: async (a) => { await a.move("new", { dx: 10, dy: 4 }); await a.wait(500); },
   },
   { // 3 · click
-    ms: 1300, enter: { screen: "dashboard" }, end: { screen: "builder", tab: "details" },
+    ms: 1300, enter: { screen: "home" }, end: { screen: "builder", tab: "details" },
     run: async (a) => { await a.click("new"); await a.wait(200); a.set({ screen: "builder", tab: "details" }); await a.wait(700); },
   },
   { // 4 · customer

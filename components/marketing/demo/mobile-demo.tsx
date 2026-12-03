@@ -25,12 +25,11 @@ function View({ i }: { i: number }) {
     case "new":
       return (
         <div className="space-y-2.5">
-          <p className="text-[18px] font-semibold tracking-tight">Good morning, Sophie</p>
-          <div className="grid grid-cols-2 gap-2">
-            {[["Open pipeline", "$6,800"], ["Won · 30 days", "$6,240"]].map(([k, v]) => <div key={k} className="rounded-xl border bg-card p-3"><p className="text-[11px] text-muted-foreground">{k}</p><p className="text-[17px] font-semibold tabular-nums">{v}</p></div>)}
-          </div>
+          <p className="text-center text-[18px] font-semibold tracking-tight">Good morning, Sophie</p>
+          <p className="-mt-1.5 text-center text-[12.5px] text-muted-foreground">What would you like to do today?</p>
+          <Row className="text-muted-foreground">Create a trip, ask a question, or paste a supplier offer...</Row>
           <Row><Lightbulb className="size-4 text-amber-500" /><span className="flex-1">New enquiry: Emma Clarke · Thailand</span></Row>
-          <div className={cn("flex h-11 items-center justify-center gap-1.5 rounded-xl bg-primary text-[14px] font-medium text-white transition-shadow", id === "new" && "animate-[pulse-ring_1.4s_ease-out_infinite]")}><Plus className="size-4" /> New quotation</div>
+          <div className={cn("flex h-11 items-center justify-center gap-1.5 rounded-xl bg-primary text-[14px] font-medium text-white transition-shadow", id === "new" && "animate-[pulse-ring_1.4s_ease-out_infinite]")}><Plus className="size-4" /> Create quotation</div>
         </div>
       );
     case "click":

@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { takeHomeHandoff } from "@/lib/home/handoff";
 import { toast } from "sonner";
-import { AlertTriangle, ArrowRight, CalendarDays, ClipboardPaste, Lock, Settings2, Sparkles, Users, Wand2 } from "lucide-react";
+import { AlertTriangle, ArrowRight, CalendarDays, ClipboardPaste, FlaskConical, Lock, Settings2, Sparkles, Users, Wand2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/input";
 import { ChoiceChips, ChoiceTiles, MultiChips, Section, Segmented, Stepper, SubLabel } from "@/components/ui/choice";
@@ -19,6 +19,11 @@ import { CURRENCIES, formatDate, formatMoney } from "@/lib/currency";
 import { cn } from "@/lib/utils";
 import { saveQuote } from "@/app/dashboard/quotes/actions";
 import type { QuoteInput } from "@/lib/validation";
+import type { PublicQuote } from "@/lib/types";
+import { round2 } from "@/lib/pricing";
+import { tourEvent } from "@/lib/onboarding/events";
+import { InfoTip } from "@/components/onboarding/info-tip";
+import { PracticeResult } from "@/components/onboarding/practice-result";
 
 export interface QuickCreateProps {
   customers: { id: string; full_name: string; email: string | null; phone: string | null }[];
@@ -26,47 +31,61 @@ export interface QuickCreateProps {
   destinations: string[];
   agency: { default_currency: string; default_markup: number; default_tax_rate: number; default_terms: string | null; default_payment_terms: string | null; default_cancellation_policy: string | null; min_margin: number; default_show_item_prices: boolean };
   validUntil: string;
+  /** Practice mode: sample data, nothing is saved, no customer is created, nothing is sent. */
+  practice?: { agency: PublicQuote["agency"] };
 }
 
+/** Clearly labelled sample data for practice mode. */
+const SAMPLE = {
+  destination: "Santorini, Greece", nights: 7, adults: 2, children: 0, travelerType: "couple" as TravelerType, packageType: "honeymoon" as PackageType,
+  hotelClass: "5" as HotelClass, hotelName: "Sample Cliffside Suites", mealPlan: "BB" as MealPlan, services: ["flights", "excursions"] as ServiceKey[],
+  price: "4800", cost: "3900", customer: "Sample customer (practice)",
+};
 
-export function QuickCreate({ customers, initialCustomerId, destinations, agency, validUntil }: QuickCreateProps) {
+
+export function QuickCreate({ customers, initialCustomerId, destinations, agency, validUntil, practice }: QuickCreateProps) {
+  const S = practice ? SAMPLE : null;
+  const [practiceData, setPracticeData] = useState<PublicQuote | null>(null);
   const router = useRouter();
   const [saving, start] = useTransition();
   const submitted = useRef(false);
-  const [showPaste, setShowPaste] = useState(true);
+  const [showPaste, setShowPaste] = useState(!practice);
   // Text handed over from the Home command center (a pasted offer or a typed trip description) pre-fills Smart Paste.
   const [handoffText, setHandoffText] = useState<string | null>(null);
   useEffect(() => {
+    if (practice) return;
     const h = takeHomeHandoff("smart_paste");
     if (h?.text.trim()) { setHandoffText(h.text); setShowPaste(true); }
-  }, []);
+  }, [practice]);
 
   // Customer
   const [customerId, setCustomerId] = useState<string | null>(initialCustomerId);
-  const [newCustomer, setNewCustomer] = useState({ full_name: "", email: "", phone: "" });
+  const [newCustomer, setNewCustomer] = useState({ full_name: S?.customer ?? "", email: "", phone: "" });
 
   // Trip
-  const [destination, setDestination] = useState("");
+  const [destination, setDestination] = useState(S?.destination ?? "");
   const [startDate, setStartDate] = useState("");
-  const [nights, setNights] = useState(7);
+  const [nights, setNights] = useState(S?.nights ?? 7);
   const [customNights, setCustomNights] = useState(false);
   const [adults, setAdults] = useState(2);
   const [children, setChildren] = useState(0);
   const [travelerType, setTravelerType] = useState<TravelerType>("couple");
-  const [packageType, setPackageType] = useState<PackageType | null>(null);
-  const [hotelClass, setHotelClass] = useState<HotelClass | null>("4");
-  const [hotelName, setHotelName] = useState("");
+  const [packageType, setPackageType] = useState<PackageType | null>(S?.packageType ?? null);
+  const [hotelClass, setHotelClass] = useState<HotelClass | null>(S?.hotelClass ?? "4");
+  const [hotelName, setHotelName] = useState(S?.hotelName ?? "");
   const [roomType, setRoomType] = useState("");
   const [mealPlan, setMealPlan] = useState<MealPlan | null>("BB");
   const [transfer, setTransfer] = useState<TransferDirection>("round_trip");
   const [transferType, setTransferType] = useState<TransferType>("private");
-  const [services, setServices] = useState<ServiceKey[]>([]);
+  const [services, setServices] = useState<ServiceKey[]>(S?.services ?? []);
   const [title, setTitle] = useState("");
 
   // Pricing
   const [currency, setCurrency] = useState(agency.default_currency);
-  const [price, setPrice] = useState("");
-  const [cost, setCost] = useState("");
+  const [price, setPrice] = useState(S?.price ?? "");
+  const [cost, setCost] = useState(S?.cost ?? "");
+  // Practice: a sample arrival date about two months out (set after mount so server and client agree).
+  useEffect(() => { if (practice) setStartDate(addDays(new Date().toISOString().slice(0, 10), 60)); }, [practice]);
   const [basis, setBasis] = useState<"total" | "per_person">("total");
 
   // From Smart Paste
@@ -139,11 +158,37 @@ export function QuickCreate({ customers, initialCustomerId, destinations, agency
     toast.success("Details applied — review the selections below.");
   }
 
+  /** Customer-safe view of the practice quotation — same shape as the real customer page uses. Never saved. */
+  function practicePreview(): PublicQuote {
+    const t = calculateQuote({ items: generated.items, discount_type: "amount", discount_value: 0, tax_rate: agency.default_tax_rate, adults, children });
+    return {
+      is_preview: true,
+      quote: {
+        reference: "PRACTICE", title: generated.title, destination: generated.destination, start_date: generated.start_date, end_date: generated.end_date, adults, children, currency, status: "draft",
+        cover_image_url: null, intro: generated.intro, included: generated.included, excluded: generated.excluded,
+        cancellation_policy: agency.default_cancellation_policy, payment_terms: agency.default_payment_terms, terms: agency.default_terms, notes_customer: null,
+        show_item_prices: agency.default_show_item_prices, valid_until: validUntil, subtotal: t.subtotal, discount_amount: t.discount_amount, tax_rate: agency.default_tax_rate,
+        tax_amount: t.tax_amount, total: t.total, responded_at: null, created_at: "", trip_profile: generated.trip_profile,
+      },
+      customer: { full_name: newCustomer.full_name.trim() || SAMPLE.customer },
+      agency: practice!.agency,
+      items: generated.items.map((i) => ({ category: i.category, title: i.title, description: i.description || null, details: i.details, image_url: null, quantity: i.quantity, line_total: agency.default_show_item_prices ? round2(i.quantity * i.unit_price) : null })),
+      days: generated.days.map((d) => ({ title: d.title, location: d.location || null, description: d.description || null, image_url: null, accommodation: d.accommodation || null, transport: d.transport || null, activities: d.activities })),
+    };
+  }
+
   function create() {
     if (saving || submitted.current) return; // ignore double clicks
     if (!destination.trim()) return toast.error("Add a destination first.");
     if (adults + children < 1) return toast.error("Add at least one traveler.");
     if (!customerId && !newCustomer.full_name.trim() && (newCustomer.email || newCustomer.phone)) return toast.error("Add the customer's name.");
+
+    if (practice) {
+      setPracticeData(practicePreview());
+      tourEvent("practice-preview");
+      requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }));
+      return;
+    }
 
     let items = generated.items;
     if (flights.length) {
@@ -197,6 +242,7 @@ export function QuickCreate({ customers, initialCustomerId, destinations, agency
         return void toast.error(res.error);
       }
       toast.success("Quotation created");
+      tourEvent("quote-created", { quote: res.id });
       router.push(`/dashboard/quotes/${res.id}?preview=1`);
     });
   }
@@ -206,30 +252,37 @@ export function QuickCreate({ customers, initialCustomerId, destinations, agency
 
   return (
     <div className="pb-28 lg:pb-10">
-      <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      {practice && (
+        <div data-tour="practice-banner" role="note" className="mb-5 flex flex-col gap-3 rounded-xl border border-amber-300/70 bg-amber-50 px-4 py-3 text-amber-950 sm:flex-row sm:items-center sm:justify-between dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-100">
+          <p className="flex items-start gap-2.5 text-[13px]"><FlaskConical className="mt-0.5 size-4 shrink-0" /><span><b className="font-semibold">Practice mode · sample data.</b> Nothing here is saved, no customer record is created and nothing is sent.</span></p>
+          <div className="flex shrink-0 gap-2"><Button asChild size="sm" variant="outline" className="border-amber-300 bg-transparent hover:bg-amber-100 dark:border-amber-800 dark:hover:bg-amber-900/40"><Link href="/dashboard/quotes/new">Leave practice</Link></Button></div>
+        </div>
+      )}
+      {practice && practiceData && <PracticeResult data={practiceData} onBack={() => setPracticeData(null)} />}
+      <div data-tour="qc-header" className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-xs font-medium text-muted-foreground">New quotation</p>
-          <h1 className="text-2xl font-semibold tracking-tight">Quick create</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Quick create{practice && <span className="ms-2 align-middle rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">Practice</span>}</h1>
           <p className="mt-1 text-sm text-muted-foreground">A few choices — we build the services, itinerary and inclusions. Fine-tune everything afterwards.</p>
         </div>
         <div className="flex items-center gap-2">
-          {!showPaste && <Button variant="outline" size="sm" onClick={() => setShowPaste(true)}><ClipboardPaste className="size-3.5" /> Smart Paste</Button>}
-          <Button asChild variant="ghost" size="sm"><Link href="/dashboard/quotes/new?mode=advanced"><Settings2 className="size-3.5" /> Advanced editor</Link></Button>
+          {!showPaste && <Button data-tour="qc-paste" variant="outline" size="sm" onClick={() => setShowPaste(true)}><ClipboardPaste className="size-3.5" /> Smart Paste</Button>}
+          {!practice && <Button asChild variant="ghost" size="sm"><Link href="/dashboard/quotes/new?mode=advanced"><Settings2 className="size-3.5" /> Advanced editor</Link></Button>}
         </div>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="min-w-0 space-y-4">
-          {showPaste && <SmartPaste key={handoffText ?? "blank"} initialText={handoffText ?? undefined} onApply={applyPaste} onClose={() => setShowPaste(false)} currency={currency} />}
+          {showPaste && <div data-tour="qc-paste"><SmartPaste key={handoffText ?? "blank"} initialText={handoffText ?? undefined} onApply={applyPaste} onClose={() => setShowPaste(false)} currency={currency} /></div>}
 
-          <Section title="Where & when">
+          <Section title="Where & when" tour="qc-where">
             <div className="grid gap-4 sm:grid-cols-[1fr_200px]">
               <Field label="Destination">
-                <Input value={destination} onChange={(e) => setDestination(e.target.value)} placeholder="Bangkok, Thailand" list="tq-destinations" aria-label="Destination" autoFocus />
+                <Input value={destination} onChange={(e) => setDestination(e.target.value)} placeholder="Bangkok, Thailand" list="tq-destinations" aria-label="Destination" autoFocus={!practice} data-tour="qc-destination" />
                 <datalist id="tq-destinations">{destinations.map((d) => <option key={d} value={d} />)}</datalist>
               </Field>
               <Field label="Arrival date">
-                <Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+                <Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} data-tour="qc-dates" />
               </Field>
             </div>
             <div className="mt-4">
@@ -257,7 +310,7 @@ export function QuickCreate({ customers, initialCustomerId, destinations, agency
             </div>
           </Section>
 
-          <Section title="Who's travelling">
+          <Section title="Who's travelling" tour="qc-travelers">
             <ChoiceChips
               label="Travelers"
               value={travelerType}
@@ -275,7 +328,7 @@ export function QuickCreate({ customers, initialCustomerId, destinations, agency
             <ChoiceTiles label="Package type" value={packageType} onChange={setPackageType} options={PACKAGE_ORDER.map((k) => ({ value: k, label: PACKAGE_TYPES[k].label, icon: PACKAGE_TYPES[k].icon }))} />
           </Section>
 
-          <Section title="Accommodation">
+          <Section title="Accommodation" tour="qc-hotel">
             <SubLabel>Hotel type</SubLabel>
             <ChoiceChips label="Hotel type" value={hotelClass} onChange={setHotelClass} clearable options={(Object.keys(HOTEL_CLASSES) as HotelClass[]).map((k) => ({ value: k, label: HOTEL_CLASSES[k].label }))} />
             <SubLabel className="mt-4">Meal plan</SubLabel>
@@ -286,7 +339,7 @@ export function QuickCreate({ customers, initialCustomerId, destinations, agency
             </div>
           </Section>
 
-          <Section title="Transfers & services">
+          <Section title="Transfers & services" tour="qc-services">
             <SubLabel>Airport transfers</SubLabel>
             <div className="flex flex-wrap items-center gap-2">
               <ChoiceChips label="Airport transfers" value={transfer} onChange={(v) => v && setTransfer(v)} options={(Object.keys(TRANSFER_DIRECTIONS) as TransferDirection[]).map((k) => ({ value: k, label: TRANSFER_DIRECTIONS[k] }))} />
@@ -297,12 +350,12 @@ export function QuickCreate({ customers, initialCustomerId, destinations, agency
             {flights.length > 0 && <p className="mt-2 text-xs text-muted-foreground">Flights from Smart Paste: {flights.map((f) => f.flight_number).join(", ")}</p>}
           </Section>
 
-          <Section title="Price" description="Supplier cost is private and never shown to the customer.">
+          <Section title="Price" description="Supplier cost is private and never shown to the customer." tour="qc-price">
             <div className="grid gap-3 sm:grid-cols-[110px_1fr_1fr]">
               <Field label="Currency">
                 <Select value={currency} onChange={(e) => setCurrency(e.target.value)}>{CURRENCIES.map((c) => <option key={c.code} value={c.code}>{c.code}</option>)}</Select>
               </Field>
-              <Field label="Supplier cost (optional)">
+              <Field label="Supplier cost (optional)" hint="Private — used to calculate your profit">
                 <div className="relative">
                   <Input type="number" min="0" step="0.01" inputMode="decimal" value={cost} onChange={(e) => setCost(e.target.value)} placeholder="0.00" className="pe-7" aria-label="Supplier cost (optional)" />
                   <Lock className="pointer-events-none absolute end-2.5 top-1/2 size-3 -translate-y-1/2 text-muted-foreground" />
@@ -321,6 +374,7 @@ export function QuickCreate({ customers, initialCustomerId, destinations, agency
             </div>
             <div className="mt-3 flex flex-wrap items-center gap-3">
               <Segmented label="Price basis" value={basis} onChange={setBasis} options={[{ value: "total", label: "Total" }, { value: "per_person", label: "Per person" }]} />
+              <InfoTip label="About the price basis">Total is the price for the whole trip. Per person is multiplied by the number of travelers. Customers see the final total either way.</InfoTip>
               {costNum > 0 && !priceNum && <button type="button" className="text-xs font-medium text-primary hover:underline" onClick={() => setPrice(String(priceFromMarkup(costNum, agency.default_markup)))}>Apply your {agency.default_markup}% default markup</button>}
             </div>
             {warn && (
@@ -330,7 +384,7 @@ export function QuickCreate({ customers, initialCustomerId, destinations, agency
             )}
           </Section>
 
-          <Section title="Customer" description="Optional — you can add or change the customer later." collapsible defaultOpen={Boolean(initialCustomerId) || customers.length > 0}>
+          <Section title="Customer" description={practice ? "Sample customer — no customer record is created in practice mode." : "Optional — you can add or change the customer later."} collapsible defaultOpen={Boolean(initialCustomerId) || customers.length > 0 || Boolean(practice)} tour="qc-customer">
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Existing customer" className="sm:col-span-2">
                 <Select value={customerId ?? ""} onChange={(e) => setCustomerId(e.target.value || null)}>
@@ -350,7 +404,7 @@ export function QuickCreate({ customers, initialCustomerId, destinations, agency
 
         {/* Summary */}
         <aside className="lg:sticky lg:top-6 lg:self-start">
-          <div className="rounded-xl border bg-card">
+          <div data-tour="qc-summary" className="rounded-xl border bg-card">
             <div className="border-b px-5 py-4">
               <p className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-muted-foreground"><Sparkles className="size-3.5 text-primary" /> Your quotation</p>
               <input value={title || generated.title} onChange={(e) => setTitle(e.target.value)} aria-label="Quotation title" className="w-full rounded-md bg-transparent text-[17px] font-semibold tracking-tight outline-none focus:bg-muted/60" />
@@ -378,8 +432,8 @@ export function QuickCreate({ customers, initialCustomerId, destinations, agency
                   <span className={cn("font-medium tabular-nums", totals.profit < 0 ? "text-danger" : "text-success")}>{formatMoney(totals.profit, currency)} · {marginPct.toFixed(1)}%</span>
                 </p>
               )}
-              <Button className="mt-4 hidden w-full lg:flex" size="lg" onClick={create} loading={saving}>{!saving && <>Create quotation <ArrowRight className="size-4" /></>}</Button>
-              <p className="mt-2 hidden text-center text-[11.5px] text-muted-foreground lg:block">Saved as a draft. Nothing is sent to the customer.</p>
+              <Button data-tour="qc-create" className="mt-4 hidden w-full lg:flex" size="lg" onClick={create} loading={saving}>{!saving && <>{practice ? "Preview practice quotation" : "Create quotation"} <ArrowRight className="size-4" /></>}</Button>
+              <p className="mt-2 hidden text-center text-[11.5px] text-muted-foreground lg:block">{practice ? "Practice only — nothing is saved or sent." : "Saved as a draft. Nothing is sent to the customer."}</p>
             </div>
           </div>
         </aside>
@@ -389,7 +443,7 @@ export function QuickCreate({ customers, initialCustomerId, destinations, agency
       <div className="fixed inset-x-0 bottom-0 z-30 border-t bg-card/95 p-3 backdrop-blur lg:hidden">
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-3">
           <div><p className="text-xs text-muted-foreground">Total</p><p className="font-semibold tabular-nums">{totals.total > 0 ? formatMoney(totals.total, currency) : "—"}</p></div>
-          <Button onClick={create} loading={saving}>Create quotation</Button>
+          <Button data-tour="qc-create" onClick={create} loading={saving}>{practice ? "Preview" : "Create quotation"}</Button>
         </div>
       </div>
     </div>

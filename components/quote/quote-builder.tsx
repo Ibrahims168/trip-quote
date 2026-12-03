@@ -789,7 +789,7 @@ export function QuoteBuilder({ initial, meta, customers, agency, can, ext: extPr
 
   const sidebar = (
     <>
-      <Card>
+      <Card data-tour="qb-pricing">
         <CardHeader><CardTitle>Price calculation</CardTitle></CardHeader>
         <CardContent className="space-y-4">
           <div className="flex items-end gap-2">
@@ -836,6 +836,7 @@ export function QuoteBuilder({ initial, meta, customers, agency, can, ext: extPr
         </CardContent>
       </Card>
 
+      <div data-tour="qb-share">
       {meta ? (
         <SendQuotePanel
           quoteId={s.id!}
@@ -852,6 +853,7 @@ export function QuoteBuilder({ initial, meta, customers, agency, can, ext: extPr
       ) : (
         <Card><CardContent className="text-sm text-muted-foreground"><Send className="mb-2 size-4" />Save the quotation to get a shareable customer link.</CardContent></Card>
       )}
+      </div>
 
       {meta && s.id && integrations?.ready && <BookingPayments quoteId={s.id} inline={integrations} />}
       {meta && s.id && integrations && <QuoteIntegrations quoteId={s.id} inline={integrations} intro={s.intro} onUseTranslation={(text) => update({ intro: text.slice(0, 5000) })} />}
@@ -898,7 +900,7 @@ export function QuoteBuilder({ initial, meta, customers, agency, can, ext: extPr
   return (
     <div className="pb-24">
       {/* Top bar */}
-      <div className="-mx-4 mb-6 border-b bg-background/85 px-4 py-3 backdrop-blur sm:-mx-8 sm:px-8 lg:sticky lg:top-0 lg:z-20">
+      <div data-tour="qb-header" className="-mx-4 mb-6 border-b bg-background/85 px-4 py-3 backdrop-blur sm:-mx-8 sm:px-8 lg:sticky lg:top-0 lg:z-20">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex min-w-0 items-center gap-3">
             <Button asChild variant="ghost" size="icon"><Link href="/dashboard/quotes" aria-label="Back to quotations"><ArrowLeft className="size-4" /></Link></Button>
@@ -920,13 +922,13 @@ export function QuoteBuilder({ initial, meta, customers, agency, can, ext: extPr
               <Button variant="ghost" size="icon" onClick={redo} disabled={!historyLen.future} aria-label="Redo" title="Redo (Ctrl+Shift+Z)"><Redo2 className="size-4" /></Button>
             </div>
             {copilot && ext.ai !== "off" && (
-              <Button variant="outline" size="sm" onClick={() => (copilot.open ? copilot.setOpen(false) : copilot.launch("review"))} title="Review with TripQuote AI (Ctrl+J opens the Copilot)" aria-pressed={copilot.open}>
+              <Button data-tour="qb-review" variant="outline" size="sm" onClick={() => (copilot.open ? copilot.setOpen(false) : copilot.launch("review"))} title="Review with TripQuote AI (Ctrl+J opens the Copilot)" aria-pressed={copilot.open}>
                 <Sparkles className="size-3.5 text-[#7c6cf0]" /> Review
               </Button>
             )}
-            <Button variant={preview ? "secondary" : "outline"} size="sm" onClick={togglePreview} title="Live preview (Ctrl+.)" aria-pressed={preview}><PanelRight className="size-3.5" /> Preview</Button>
-            <Button variant="outline" size="sm" onClick={() => setPicker({})}><Library className="size-3.5" /> Library</Button>
-            <Button size="sm" onClick={() => void persist("manual")} disabled={saveState === "saving"} title="Save (Ctrl+S)">{saveState === "saving" ? <Loader2 className="size-3.5 animate-spin" /> : <Save className="size-3.5" />} Save</Button>
+            <Button data-tour="qb-preview" variant={preview ? "secondary" : "outline"} size="sm" onClick={togglePreview} title="Live preview (Ctrl+.)" aria-pressed={preview}><PanelRight className="size-3.5" /> Preview</Button>
+            <Button data-tour="qb-library" variant="outline" size="sm" onClick={() => setPicker({})}><Library className="size-3.5" /> Library</Button>
+            <Button data-tour="qb-save" size="sm" onClick={() => void persist("manual")} disabled={saveState === "saving"} title="Save (Ctrl+S)">{saveState === "saving" ? <Loader2 className="size-3.5 animate-spin" /> : <Save className="size-3.5" />} Save</Button>
             <div className="relative">
               <Button variant="ghost" size="icon" onClick={() => setShowMore(!showMore)} aria-label="More actions" aria-expanded={showMore}><MoreHorizontal className="size-4" /></Button>
               {showMore && (
@@ -991,7 +993,7 @@ export function QuoteBuilder({ initial, meta, customers, agency, can, ext: extPr
       <div className={cn("grid grid-cols-[minmax(0,1fr)] gap-6", preview ? "xl:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]" : "xl:grid-cols-[minmax(0,1fr)_360px]")}>
         <div className="min-w-0 space-y-6">
           {/* Customer */}
-          <Card>
+          <Card data-tour="qb-customer">
             <CardHeader><CardTitle>Customer</CardTitle></CardHeader>
             <CardContent className="space-y-4">
               <Field label="Choose a customer">
@@ -1013,7 +1015,7 @@ export function QuoteBuilder({ initial, meta, customers, agency, can, ext: extPr
           </Card>
 
           {/* Trip */}
-          <Card>
+          <Card data-tour="qb-trip">
             <CardHeader><CardTitle>Trip details</CardTitle></CardHeader>
             <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <Field label="Quotation title" className="sm:col-span-2"><Input value={s.title} onChange={(e) => update({ title: e.target.value })} placeholder="Bali Honeymoon Escape" /></Field>
@@ -1052,7 +1054,7 @@ export function QuoteBuilder({ initial, meta, customers, agency, can, ext: extPr
           <TripStyle profile={profile} onChange={setProfile} />
 
           {/* Services */}
-          <Card>
+          <Card data-tour="qb-services">
             <CardHeader className="flex-row items-start justify-between gap-3">
               <div>
                 <CardTitle>Services & pricing</CardTitle>
@@ -1097,7 +1099,7 @@ export function QuoteBuilder({ initial, meta, customers, agency, can, ext: extPr
           </Card>
 
           {/* Itinerary */}
-          <Card>
+          <Card data-tour="qb-itinerary">
             <CardHeader className="flex-row items-start justify-between gap-3">
               <div>
                 <CardTitle>Day-by-day itinerary</CardTitle>
@@ -1115,7 +1117,7 @@ export function QuoteBuilder({ initial, meta, customers, agency, can, ext: extPr
           </Card>
 
           {/* Inclusions & terms */}
-          <Card>
+          <Card data-tour="qb-terms">
             <CardHeader className="flex-row items-start justify-between gap-3">
               <CardTitle>Inclusions, terms & notes</CardTitle>
               <Button type="button" variant="ghost" size="sm" onClick={() => setPicker({ kinds: ["policy", "terms", "description", "supplier"] })}><Library className="size-3.5" /> From library</Button>
