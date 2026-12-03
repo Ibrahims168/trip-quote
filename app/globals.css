@@ -1,0 +1,229 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Neutral, low-chroma palette — color is reserved for meaning (primary action, status, money). */
+:root {
+  --background: #ffffff;
+  --foreground: #0f1117;
+  --muted: #f4f4f6;
+  --muted-foreground: #62666f;
+  --card: #ffffff;
+  --border: #e6e6ea;
+  --input: #dadbe0;
+  --primary: #3355d6;
+  --primary-foreground: #ffffff;
+  --primary-soft: #eef1fc;
+  --sidebar: #f8f8f9;
+  --navy: #0f1117;
+  --ring: #3355d6;
+  --success: #0b7a4b;
+  --danger: #c42840;
+  --radius: 0.625rem;
+}
+
+.dark {
+  --background: #0b0c0f;
+  --foreground: #ececef;
+  --muted: #17181c;
+  --muted-foreground: #8d919b;
+  --card: #111215;
+  --border: #24262c;
+  --input: #2e3138;
+  --primary: #7090ff;
+  --primary-foreground: #ffffff;
+  --primary-soft: #1a2142;
+  --sidebar: #0e0f12;
+  --navy: #ececef;
+  --ring: #7090ff;
+  --success: #3ecf8e;
+  --danger: #f87185;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-card: var(--card);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-soft: var(--primary-soft);
+  --color-sidebar: var(--sidebar);
+  --color-navy: var(--navy);
+  --color-ring: var(--ring);
+  --color-success: var(--success);
+  --color-danger: var(--danger);
+  --font-sans: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-display), ui-serif, Georgia, serif;
+  --radius-lg: var(--radius);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-sm: calc(var(--radius) - 4px);
+  --animate-fade-up: fade-up 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+
+  @keyframes fade-up {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes demo-ripple {
+    from { opacity: 0.9; transform: scale(0.3); }
+    to { opacity: 0; transform: scale(1.6); }
+  }
+  @keyframes demo-toast {
+    from { opacity: 0; transform: translateY(-10px) scale(0.97); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  @keyframes demo-pop {
+    0% { transform: scale(0.4); }
+    70% { transform: scale(1.12); }
+    100% { transform: scale(1); }
+  }
+  @keyframes marquee-y {
+    from { transform: translateY(0); }
+    to { transform: translateY(-50%); }
+  }
+  @keyframes tip-in {
+    from { opacity: 0; transform: translate(-3px, -50%); }
+    to { opacity: 1; transform: translate(0, -50%); }
+  }
+  @keyframes dialog-in {
+    from { opacity: 0; transform: translateY(6px) scale(0.98); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  @keyframes blur-in {
+    from { opacity: 0; transform: translateY(14px); filter: blur(8px); }
+    to { opacity: 1; transform: translateY(0); filter: blur(0); }
+  }
+  @keyframes float-card-in {
+    0% { opacity: 0; transform: translateY(10px) scale(0.96); filter: blur(4px); }
+    100% { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+  }
+  @keyframes check-draw {
+    from { stroke-dashoffset: 24; }
+    to { stroke-dashoffset: 0; }
+  }
+  @keyframes shimmer-x {
+    from { transform: translateX(-100%); }
+    to { transform: translateX(100%); }
+  }
+  @keyframes caret-blink {
+    0%, 49% { opacity: 1; }
+    50%, 100% { opacity: 0; }
+  }
+  @keyframes pulse-ring {
+    0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--primary) 45%, transparent); }
+    100% { box-shadow: 0 0 0 10px transparent; }
+  }
+  @keyframes mega-from-right {
+    from { opacity: 0; transform: translateX(14px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+  @keyframes mega-from-left {
+    from { opacity: 0; transform: translateX(-14px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+  @keyframes globe-spin {
+    from { transform: translateX(0); }
+    to { transform: translateX(-50%); }
+  }
+}
+
+@layer base {
+  * { border-color: var(--border); }
+  html { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+  body { background: var(--background); color: var(--foreground); font-feature-settings: "ss01", "cv11"; }
+  ::selection { background: color-mix(in srgb, var(--primary) 22%, transparent); }
+  input[type="number"]::-webkit-inner-spin-button { opacity: 0.4; }
+  :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+}
+
+/* Respect reduced-motion preferences everywhere */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}
+
+/* Live preview: approximate the print/PDF layout on screen */
+.pdf-sim .no-print { display: none !important; }
+
+/* Thin, quiet scrollbars */
+.scroll-thin { scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+
+/* ── Marketing visual system ─────────────────────────────────────── */
+/* Architectural line grid that fades out towards the edges */
+.bg-architect {
+  background-image:
+    linear-gradient(to right, color-mix(in srgb, var(--foreground) 6%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--foreground) 6%, transparent) 1px, transparent 1px);
+  background-size: 64px 64px;
+  mask-image: radial-gradient(ellipse 70% 60% at 50% 0%, #000 30%, transparent 75%);
+}
+/* Soft ambient light used behind key product visuals */
+.ambient-light {
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--primary) 28%, transparent), transparent);
+  filter: blur(40px);
+}
+/* Fine film grain for depth on dark surfaces */
+.grain::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0.035; mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+}
+/* Hairline gradient border for premium surfaces */
+.hairline {
+  position: relative;
+  box-shadow: 0 0 0 1px var(--border), 0 1px 0 0 color-mix(in srgb, #fff 6%, transparent) inset, 0 24px 60px -32px rgba(0, 0, 0, 0.45);
+}
+/* Scroll reveal (progressive enhancement: content is visible without JS) */
+.js-reveal [data-reveal] { opacity: 0; transform: translateY(18px); transition: opacity 700ms cubic-bezier(0.2, 0.7, 0.2, 1), transform 700ms cubic-bezier(0.2, 0.7, 0.2, 1); transition-delay: var(--reveal-delay, 0ms); will-change: opacity, transform; }
+.js-reveal [data-reveal][data-shown] { opacity: 1; transform: none; }
+.text-gradient-soft {
+  background: linear-gradient(180deg, var(--foreground) 30%, color-mix(in srgb, var(--foreground) 62%, transparent));
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+@media (prefers-reduced-motion: reduce) {
+  .js-reveal [data-reveal] { opacity: 1; transform: none; }
+}
+
+/* Subtle dotted grid used on marketing sections */
+.bg-grid {
+  background-image: radial-gradient(color-mix(in srgb, var(--foreground) 12%, transparent) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+/* Print / "Download PDF" — customer quotation pages */
+@media print {
+  @page { size: A4; margin: 14mm; }
+  html, body { background: #fff !important; color: #0b1b33 !important; }
+  .no-print { display: none !important; }
+  .print-break { break-before: page; }
+  .avoid-break { break-inside: avoid; }
+  a { text-decoration: none; color: inherit; }
+}
+
+/* TripQuote AI: on wide screens the Copilot panel sits beside the page instead of covering it. */
+@media (min-width: 1280px) {
+  html[data-copilot-open] [data-app-main] { padding-inline-end: 440px; }
+}
+
+/* ── Integrations marketplace ─────────────────────────────────────── */
+.brand-mark { color: var(--brand); }
+.dark .brand-mark { color: var(--brand-dark); }
+
+/* Workflow builder: dotted canvas + flowing connector */
+.flow-canvas {
+  background-image: radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--foreground) 9%, transparent) 1px, transparent 0);
+  background-size: 18px 18px;
+}
+.flow-line {
+  background-image: linear-gradient(to bottom, color-mix(in srgb, var(--primary) 55%, transparent) 50%, transparent 0);
+  background-size: 2px 8px;
+  animation: flow-dash 1.2s linear infinite;
+}
+@keyframes flow-dash { to { background-position: 0 8px; } }
+@media (prefers-reduced-motion: reduce) {
+  .flow-line { animation: none; }
+}
+
+/* Integrations hub: flowing connector for available integrations */
+@keyframes hub-flow { to { stroke-dashoffset: -24; } }

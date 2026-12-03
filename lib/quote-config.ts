@@ -1,0 +1,81 @@
+import type { LucideIcon } from "lucide-react";
+import { BedDouble, Car, Compass, Plane, ShieldCheck, Sparkles, Package } from "lucide-react";
+
+export type ItemCategory = "flight" | "hotel" | "transfer" | "activity" | "insurance" | "service" | "other";
+export type QuoteStatus = "draft" | "sent" | "viewed" | "accepted" | "rejected" | "expired";
+
+export interface DetailField {
+  key: string;
+  label: string;
+  placeholder?: string;
+  options?: { value: string; label: string }[];
+}
+
+export const MEAL_PLANS = [
+  { value: "RO", label: "Room only" },
+  { value: "BB", label: "Bed & breakfast" },
+  { value: "HB", label: "Half board" },
+  { value: "FB", label: "Full board" },
+  { value: "AI", label: "All inclusive" },
+];
+
+export const CATEGORIES: Record<ItemCategory, { label: string; plural: string; icon: LucideIcon; fields: DetailField[] }> = {
+  flight: {
+    label: "Flight", plural: "Flights", icon: Plane,
+    fields: [
+      { key: "airline", label: "Airline", placeholder: "Emirates" },
+      { key: "flight_number", label: "Flight no.", placeholder: "EK18 / EK17" },
+      { key: "route", label: "Route", placeholder: "LHR → DXB" },
+      { key: "departure", label: "Departure", placeholder: "12 Mar, 09:40" },
+      { key: "arrival", label: "Arrival", placeholder: "12 Mar, 19:55" },
+      { key: "cabin", label: "Cabin", placeholder: "Economy" },
+      { key: "baggage", label: "Baggage", placeholder: "23kg checked + 7kg cabin" },
+    ],
+  },
+  hotel: {
+    label: "Hotel", plural: "Hotels", icon: BedDouble,
+    fields: [
+      { key: "room_type", label: "Room type", placeholder: "Deluxe Sea View" },
+      { key: "meal_plan", label: "Meal plan", options: MEAL_PLANS },
+      { key: "nights", label: "Nights", placeholder: "5" },
+      { key: "check_in", label: "Check-in", placeholder: "12 Mar" },
+      { key: "check_out", label: "Check-out", placeholder: "17 Mar" },
+      { key: "stars", label: "Stars", placeholder: "5" },
+    ],
+  },
+  transfer: {
+    label: "Transfer", plural: "Transfers", icon: Car,
+    fields: [
+      { key: "pickup", label: "Pick-up", placeholder: "Airport" },
+      { key: "dropoff", label: "Drop-off", placeholder: "Hotel" },
+      { key: "vehicle", label: "Vehicle", placeholder: "Private sedan" },
+    ],
+  },
+  activity: {
+    label: "Activity", plural: "Activities & excursions", icon: Compass,
+    fields: [
+      { key: "date", label: "Date", placeholder: "Day 3" },
+      { key: "duration", label: "Duration", placeholder: "4 hours" },
+    ],
+  },
+  insurance: {
+    label: "Insurance", plural: "Travel insurance", icon: ShieldCheck,
+    fields: [
+      { key: "provider", label: "Provider", placeholder: "Allianz" },
+      { key: "coverage", label: "Coverage", placeholder: "Medical up to $1M" },
+    ],
+  },
+  service: { label: "Service", plural: "Additional services", icon: Sparkles, fields: [] },
+  other: { label: "Other", plural: "Other", icon: Package, fields: [] },
+};
+
+export const CATEGORY_ORDER: ItemCategory[] = ["flight", "hotel", "transfer", "activity", "insurance", "service", "other"];
+
+export const STATUS_META: Record<QuoteStatus, { label: string; tone: string }> = {
+  draft: { label: "Draft", tone: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300" },
+  sent: { label: "Sent", tone: "bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300" },
+  viewed: { label: "Viewed", tone: "bg-violet-50 text-violet-700 dark:bg-violet-950 dark:text-violet-300" },
+  accepted: { label: "Accepted", tone: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300" },
+  rejected: { label: "Rejected", tone: "bg-rose-50 text-rose-700 dark:bg-rose-950 dark:text-rose-300" },
+  expired: { label: "Expired", tone: "bg-amber-50 text-amber-800 dark:bg-amber-950 dark:text-amber-300" },
+};
