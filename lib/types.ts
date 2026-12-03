@@ -213,3 +213,4 @@ export interface PublicQuote {
     activities: string[];
   }[];
 }
+export type { ItemCategory, QuoteStatus } from "@/lib/quote-config";
