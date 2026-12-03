@@ -156,7 +156,7 @@ export function HomeWorkspace(p: HomeWorkspaceProps) {
       {(show("continue") || hasSide) && (
         <div className={cn("grid items-start", gap, show("continue") && hasSide && "lg:grid-cols-[minmax(0,2fr)_minmax(300px,1fr)]")}>
           {show("continue") && <RecentWork items={items} stage={p.stage} compact={compact} delay={200} />}
-          {hasSide && <div className={cn("grid min-w-0 items-start", gap, !show("continue") && "md:grid-cols-2", show("continue") && "md:max-lg:grid-cols-2")}>{side}</div>}
+          {hasSide && <div className={cn("grid min-w-0 items-start", gap, side.length > 1 && !show("continue") && "md:grid-cols-2", side.length > 1 && show("continue") && "md:max-lg:grid-cols-2")}>{side}</div>}
         </div>
       )}
 
