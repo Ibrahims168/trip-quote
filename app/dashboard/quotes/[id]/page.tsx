@@ -21,10 +21,13 @@ export default async function EditQuotePage({ params }: { params: Promise<{ id: 
   const ctx = await requireAgency();
   const supabase = await createClient();
 
-  const [{ data: quote }, { data: customers }, { data: requests }] = await Promise.all([
+  // Everything the editor needs loads in one parallel batch.
+  const [{ data: quote }, { data: customers }, { data: requests }, extensions, integrations] = await Promise.all([
     supabase.from("quotes").select("*, quote_items(*), itinerary_days(*)").eq("id", id).maybeSingle(),
     supabase.from("customers").select("id, full_name, email, phone").order("full_name").limit(1000),
     supabase.from("quote_events").select("meta, created_at").eq("quote_id", id).eq("type", "change_requested").order("created_at", { ascending: false }).limit(10),
+    getExtensions(),
+    getInlineIntegrations(),
   ]);
   if (!quote) notFound();
 
@@ -102,8 +105,8 @@ export default async function EditQuotePage({ params }: { params: Promise<{ id: 
       customers={customers ?? []}
       agency={builderAgency(ctx.agency)}
       can={{ ai: ctx.plan.can.ai, tracking: ctx.plan.can.tracking }}
-      ext={builderExtensions((await getExtensions()).map)}
-      integrations={await getInlineIntegrations()}
+      ext={builderExtensions(extensions.map)}
+      integrations={integrations}
     />
   );
 }

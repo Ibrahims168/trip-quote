@@ -14,6 +14,7 @@ import { HOTEL_CLASSES, MEAL_PLAN_LABELS, PACKAGE_ORDER, PACKAGE_TYPES } from "@
 import { cn } from "@/lib/utils";
 import type { Customer } from "@/lib/types";
 import { findCustomerDuplicates, saveCustomer } from "./actions";
+import { notifySuccess } from "@/components/motion/celebrate";
 
 type Dup = Awaited<ReturnType<typeof findCustomerDuplicates>>[number];
 
@@ -99,7 +100,7 @@ export function CustomerForm({ open, onClose, customer, allTags, defaultCurrency
         else toast.error(res.error);
         return;
       }
-      toast.success(customer ? "Customer updated" : "Customer added");
+      if (customer) notifySuccess("changes_saved", "Customer updated"); else notifySuccess("customer_added", "Customer added");
       onSaved?.(res.id);
       onClose();
       if (then === "quote") router.push(`/dashboard/quotes/new?customer=${res.id}`);

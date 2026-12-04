@@ -2,7 +2,8 @@
 import { useRef, useState } from "react";
 import { Upload, X } from "lucide-react";
 import { toast } from "sonner";
-import { createClient } from "@/lib/supabase/client";
+// The browser Supabase client is loaded only when needed (uploads / sign-in security), keeping it out of the page bundle.
+const browserClient = () => import("@/lib/supabase/client").then((m) => m.createClient());
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { SafeImage } from "@/components/safe-image";
@@ -28,7 +29,7 @@ export function ImageField({ value, onChange, agencyId, folder = "images", class
     if (file.size > MAX) return toast.error("Images must be 5 MB or smaller.");
     setBusy(true);
     try {
-      const supabase = createClient();
+      const supabase = (await browserClient());
       const ext = file.name.split(".").pop()?.toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
       const path = `${agencyId}/${folder}/${crypto.randomUUID()}.${ext}`;
       const { error } = await supabase.storage.from("agency-assets").upload(path, file, { cacheControl: "31536000", upsert: false });

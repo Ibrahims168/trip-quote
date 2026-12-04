@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 import { DEFAULT_SHORTCUTS, MAX_SHORTCUTS, SHORTCUT_IDS, type ShortcutId } from "@/lib/home/prefs";
 
 /** `tone`: a restrained blue-family accent per action (light / dark). */
-export interface ShortcutDef { label: string; hint: string; icon: LucideIcon; href?: string; action?: "attach" | "package"; ai?: boolean; tone: string }
+export interface ShortcutDef { label: string; hint: string; icon: LucideIcon; href?: string; action?: "attach" | "package" | "import"; ai?: boolean; tone: string }
 
 const TONES = {
   blue: "[--tone:#3355d6] dark:[--tone:#8aa4ff]",
@@ -24,10 +24,10 @@ export const toneTile = "bg-[color-mix(in_srgb,var(--tone)_11%,transparent)] tex
 
 export const SHORTCUTS: Record<ShortcutId, ShortcutDef> = {
   create: { label: "New quotation", hint: "Build a proposal in minutes", icon: FilePlus2, href: "/dashboard/quotes/new", tone: TONES.blue },
-  smart_import: { label: "Smart Import", hint: "Read screenshots & PDFs", icon: ScanLine, href: "/dashboard/ai/import", ai: true, tone: TONES.violet },
+  smart_import: { label: "Smart Import", hint: "Screenshots, PDFs & supplier offers", icon: ScanLine, action: "import", ai: true, tone: TONES.violet },
   package: { label: "Use saved package", hint: "Start from your library", icon: Package, action: "package", tone: TONES.sky },
   customer: { label: "Add customer", hint: "Save a new contact", icon: UserPlus, href: "/dashboard/customers?new=1", tone: TONES.teal },
-  ai: { label: "AI Assistant", hint: "Drafts, itineraries, messages", icon: Sparkles, href: "/dashboard/ai", ai: true, tone: TONES.violet },
+  ai: { label: "Ask AI", hint: "Drafts, itineraries, messages", icon: Sparkles, href: "/dashboard/home?tool=ask", ai: true, tone: TONES.violet },
   import_doc: { label: "Import document", hint: "Attach a file to read", icon: FileUp, action: "attach", tone: TONES.indigo },
   calendar: { label: "Calendar", hint: "Departures & follow-ups", icon: CalendarDays, href: "/dashboard/calendar", tone: TONES.sky },
   template: { label: "Create template", hint: "Reusable packages & texts", icon: LayoutTemplate, href: "/dashboard/library", tone: TONES.indigo },
@@ -35,7 +35,7 @@ export const SHORTCUTS: Record<ShortcutId, ShortcutDef> = {
 };
 
 
-export function Shortcuts({ ids, onChange, onAction }: { ids: ShortcutId[]; onChange: (ids: ShortcutId[]) => void; onAction: (a: "attach" | "package") => void }) {
+export function Shortcuts({ ids, onChange, onAction }: { ids: ShortcutId[]; onChange: (ids: ShortcutId[]) => void; onAction: (a: "attach" | "package" | "import") => void }) {
   const [editing, setEditing] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
@@ -113,7 +113,7 @@ export function Shortcuts({ ids, onChange, onAction }: { ids: ShortcutId[]; onCh
 /** How many pinned shortcuts show as cards; the rest appear under "Pinned tools". */
 export const CARD_COUNT = 4;
 
-function ActionCard({ id, onAction }: { id: ShortcutId; onAction: (a: "attach" | "package") => void }) {
+function ActionCard({ id, onAction }: { id: ShortcutId; onAction: (a: "attach" | "package" | "import") => void }) {
   const d = SHORTCUTS[id];
   const cls = cn(
     "home-card group relative flex h-full w-full items-center gap-2.5 p-2.5 text-start min-[480px]:gap-3 min-[480px]:p-3 transition-[transform,box-shadow,border-color] duration-200 ease-out",

@@ -51,6 +51,13 @@ const nextConfig: NextConfig = {
     // navigation feel instant while data stays fresh.
     staleTimes: { dynamic: 30, static: 300 },
   },
+  async redirects() {
+    return [
+      // The AI Copilot page merged into Home (the AI workspace). The query (?tool=…) is carried over.
+      // An HTTP redirect, not one during rendering: redirecting mid-stream breaks the client router.
+      { source: "/dashboard/ai", destination: "/dashboard/home", permanent: false },
+    ];
+  },
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },

@@ -2,6 +2,7 @@
 import * as React from "react";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { usePresence } from "@/components/motion/hooks";
 
 /**
  * Accessible modal built on the native <dialog> element: focus trapping,
@@ -18,6 +19,8 @@ export function Dialog({ open, onClose, title, description, children, className,
   wide?: boolean;
 }) {
   const ref = React.useRef<HTMLDialogElement>(null);
+  // Keep the content during the closing animation (tq-dialog in globals.css).
+  const { mounted } = usePresence(open);
 
   React.useEffect(() => {
     const d = ref.current;
@@ -33,12 +36,12 @@ export function Dialog({ open, onClose, title, description, children, className,
       onCancel={(e) => { e.preventDefault(); onClose(); }}
       onClick={(e) => { if (e.target === ref.current) onClose(); }}
       className={cn(
-        "m-auto w-[calc(100%-2rem)] max-w-lg overflow-visible rounded-xl border bg-card p-0 text-foreground shadow-2xl backdrop:bg-black/40 backdrop:backdrop-blur-[2px] open:animate-[dialog-in_160ms_cubic-bezier(0.2,0.7,0.2,1)]",
+        "tq-dialog m-auto w-[calc(100%-2rem)] max-w-lg overflow-visible rounded-xl border bg-card p-0 text-foreground shadow-2xl",
         wide && "max-w-2xl",
         className,
       )}
     >
-      {open && (
+      {mounted && (
         <div className="flex max-h-[min(85dvh,760px)] flex-col">
           <div className="flex items-start justify-between gap-4 border-b px-5 py-4">
             <div>

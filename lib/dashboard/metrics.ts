@@ -31,6 +31,9 @@ export interface DashQuote {
   public_token: string;
   customer_id: string | null;
   customer: { full_name: string; phone: string | null; email: string | null } | null;
+  /** Added by the integrations migration; absent on older databases. */
+  booking_status?: "none" | "confirmed" | "cancelled";
+  in_negotiation?: boolean;
 }
 
 // ── Date ranges ─────────────────────────────────────────────────────
@@ -213,21 +216,21 @@ export function computeKpis(quotes: DashQuote[], range: ResolvedRange, fx: Fx, o
       href: "/dashboard/quotes?tab=accepted",
     },
     {
-      id: "conversion", label: "Conversion rate", format: "percent", value: conv, previous: convPrev, change: conv !== null && convPrev !== null ? conv - convPrev : null,
+      id: "conversion", label: "Win rate", format: "percent", value: conv, previous: convPrev, change: conv !== null && convPrev !== null ? conv - convPrev : null,
       series: per((a, b) => rate(decided(a, b))), sub: (() => { const d = decided(range.from, end).length; return d ? `of ${n(d)} decided` : "No decisions in this period"; })(),
       hint: "Accepted ÷ all quotations that reached a decision (accepted, declined or expired) in this period.",
-      href: "/dashboard/analytics",
+      href: "/dashboard/analytics?tab=sales",
     },
     {
-      id: "revenue", label: "Revenue", format: "money", value: rev.value, previous: revPrev.value, change: pctChange(rev.value, revPrev.value),
+      id: "revenue", label: "Accepted value", format: "money", value: rev.value, previous: revPrev.value, change: pctChange(rev.value, revPrev.value),
       series: per((a, b) => money(accepted(a, b), "total").value), money: rev, sub: `From ${n(curAcc.length)} accepted`,
-      hint: "Total price of quotations accepted in this period (what customers agreed to pay).", href: "/dashboard/analytics",
+      hint: "Total price of quotations accepted in this period (what customers agreed to pay) — not yet confirmed bookings or collected payments.", href: "/dashboard/analytics?tab=performance",
     },
     {
       id: "profit", label: "Profit", format: "money", value: opts.profit ? prof.value : null, previous: opts.profit ? profPrev.value : null, change: opts.profit ? pctChange(prof.value, profPrev.value) : null,
       series: opts.profit ? per((a, b) => money(accepted(a, b), "profit").value) : [], money: opts.profit ? prof : undefined,
       sub: opts.profit ? (rev.value > 0 ? `${((prof.value / rev.value) * 100).toFixed(1)}% margin · private` : "Private — never shown to customers") : "Visible to owners and admins",
-      hint: "Selling price minus supplier cost on accepted quotations (before overheads). Never shown to customers.", href: "/dashboard/analytics", restricted: !opts.profit,
+      hint: "Selling price minus supplier cost on accepted quotations (before overheads). Never shown to customers.", href: "/dashboard/analytics?tab=profit", restricted: !opts.profit,
     },
     {
       id: "average", label: "Average quotation", format: "money", value: avg, previous: avgPrev, change: pctChange(avg, avgPrev),
@@ -245,7 +248,11 @@ export function computeKpis(quotes: DashQuote[], range: ResolvedRange, fx: Fx, o
 
 // ── Pipeline ────────────────────────────────────────────────────────
 export type StageId = "draft" | "not_opened" | "opened" | "accepted" | "rejected" | "expired";
-export interface StageCard { id: string; reference: string; title: string; customer: string | null; total: number; currency: string }
+export interface StageCard {
+  id: string; reference: string; title: string; customer: string | null; total: number; currency: string;
+  /** When the quotation entered its current stage (ISO). */
+  since: string; views: number; validUntil: string | null; publicToken: string; destination: string; phone: string | null; email: string | null;
+}
 export interface StageData {
   id: StageId;
   label: string;
@@ -274,6 +281,16 @@ export function stageOfQuote(q: DashQuote): StageId {
   return s as StageId;
 }
 
+function stageSince(q: DashQuote, id: StageId): string {
+  switch (id) {
+    case "draft": return q.created_at;
+    case "not_opened": return q.sent_at ?? q.updated_at;
+    case "opened": return q.first_viewed_at ?? q.sent_at ?? q.updated_at;
+    case "accepted": case "rejected": return q.responded_at ?? q.updated_at;
+    case "expired": return q.valid_until ? q.valid_until + "T23:59:59Z" : q.updated_at;
+  }
+}
+
 export function computePipeline(quotes: DashQuote[], fx: Fx): { stages: StageData[]; total: number; sent: number } {
   const avg = (vals: number[]) => (vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length / DAY : null);
   const diff = (a: string | null, b: string | null) => (a && b ? t(b) - t(a) : NaN);
@@ -298,14 +315,18 @@ export function computePipeline(quotes: DashQuote[], fx: Fx): { stages: StageDat
     const m = sumMoney(list.map((q) => ({ amount: Number(q.total) || 0, currency: q.currency })), fx);
     return {
       id, ...meta[id], count: list.length, byCurrency: m.byCurrency, value: m.value, unconverted: m.unconverted, href: STAGE_HREF[id],
-      cards: [...list].sort((a, b) => b.updated_at.localeCompare(a.updated_at)).slice(0, 4).map((q) => ({ id: q.id, reference: q.reference, title: q.title, customer: q.customer?.full_name ?? null, total: Number(q.total) || 0, currency: q.currency })),
+      cards: [...list].sort((a, b) => b.updated_at.localeCompare(a.updated_at)).slice(0, 50).map((q) => ({
+        id: q.id, reference: q.reference, title: q.title, customer: q.customer?.full_name ?? null, total: Number(q.total) || 0, currency: q.currency,
+        since: stageSince(q, id), views: q.view_count ?? 0, validUntil: q.valid_until, publicToken: q.public_token, destination: q.destination,
+        phone: q.customer?.phone ?? null, email: q.customer?.email ?? null,
+      })),
     };
   });
   return { stages, total: quotes.length, sent };
 }
 
 // ── Action Center ───────────────────────────────────────────────────
-export type ActionKind = "changes" | "expiring" | "viewed_no_reply" | "not_opened" | "follow_up" | "payment" | "departure" | "incomplete" | "unsent" | "accepted";
+export type ActionKind = "changes" | "expiring" | "viewed_no_reply" | "not_opened" | "follow_up" | "payment" | "departure" | "incomplete" | "unsent" | "accepted" | "missing_dates" | "unconfirmed";
 export type Urgency = "now" | "soon" | "later";
 
 export interface ActionQuoteRef {
@@ -397,12 +418,24 @@ export function buildActionCenter(input: {
       }
       continue;
     }
+    if (s === "accepted" && q.booking_status === "none" && q.start_date && q.start_date >= today && daysBetween(today, q.start_date) <= 30) {
+      const left = daysBetween(today, q.start_date);
+      push({ key: `unconfirmed:${q.id}:${q.start_date}`, kind: "unconfirmed", urgency: left <= 7 ? "now" : "soon", title: `Booking not confirmed — ${who ?? "customer"} departs ${relDay(left)}`, detail: `${q.reference} · ${q.destination || q.title} · confirm with suppliers and mark it booked`, quote: ref(q), due: q.start_date, rank: 8 + left / 10 });
+      continue;
+    }
+    if (isOpen(s) && !q.start_date && q.sent_at) {
+      push({ key: `nodates:${q.id}:${q.updated_at}`, kind: "missing_dates", urgency: "later", title: "Travel dates missing", detail: `${q.reference} · ${q.title}${who ? ` · ${who}` : ""} · ask the customer for dates`, quote: ref(q), rank: 60 });
+    }
     if (s === "accepted" && q.start_date && q.start_date >= today) {
       const left = daysBetween(today, q.start_date);
       if (left <= 14) {
         push({ key: `departure:${q.id}:${q.start_date}`, kind: "departure", urgency: left <= 3 ? "now" : left <= 7 ? "soon" : "later", title: `${who ?? "Customer"} departs ${relDay(left)}`, detail: `${q.reference} · ${q.destination || q.title}`, quote: ref(q), due: q.start_date, rank: 20 + left });
         continue;
       }
+    }
+    if (s === "accepted" && q.booking_status === "none" && q.responded_at && nowMs - Date.parse(q.responded_at) >= 3 * DAY && (!q.start_date || q.start_date >= today)) {
+      push({ key: `booking:${q.id}`, kind: "unconfirmed", urgency: "later", title: `Accepted ${Math.floor((nowMs - Date.parse(q.responded_at)) / DAY)} days ago — booking not confirmed`, detail: `${q.reference} · ${q.title}${who ? ` · ${who}` : ""}`, quote: ref(q), rank: 55 });
+      continue;
     }
     if (s === "accepted" && q.responded_at && nowMs - Date.parse(q.responded_at) < 3 * DAY) {
       push({ key: `accepted:${q.id}`, kind: "accepted", urgency: "soon", title: `${who ?? "Customer"} accepted — confirm the booking`, detail: `${q.reference} · ${q.title}`, quote: ref(q), rank: 25 });
@@ -437,11 +470,29 @@ export function buildActionCenter(input: {
   return out.sort((a, b) => a.rank - b.rank);
 }
 
+/** Smart Action Center grouping: urgent → today → this week → later. */
+export type ActionBucket = "urgent" | "today" | "week" | "later";
+export const BUCKET_LABEL: Record<ActionBucket, string> = { urgent: "Urgent", today: "Today", week: "This week", later: "Later" };
+export function actionBucket(a: ActionItem, today: string): ActionBucket {
+  if (a.due && a.due < today) return "urgent";
+  if (a.kind === "changes") return "urgent";
+  if (a.due === today) return a.urgency === "now" && a.kind !== "follow_up" ? "urgent" : "today";
+  if (a.urgency === "now") return "urgent";
+  if (a.due && daysBetween(today, a.due) <= 7) return "week";
+  if (a.urgency === "soon") return "week";
+  return "later";
+}
+
 // ── Daily briefing (rule-based — no AI request) ─────────────────────
+export type InsightCategory = "urgent" | "change" | "opportunity" | "recommendation";
 export interface Insight {
   id: string;
   tone: "positive" | "warning" | "info";
+  /** Urgent issues, notable changes, opportunities, recommended actions. */
+  category: InsightCategory;
   text: string;
+  /** Why it matters — the reasoning behind the insight, from the same records. */
+  why: string;
   action?: { label: string; href: string };
 }
 
@@ -451,22 +502,38 @@ export function buildBriefing(input: { quotes: DashQuote[]; actions: ActionItem[
   const today = now.toISOString().slice(0, 10);
   const tomorrow = new Date(now.getTime() + DAY).toISOString().slice(0, 10);
   const nowMs = now.getTime();
+  const span = range.label.replace(/^Last /, "").toLowerCase();
 
+  // Urgent
   const changes = actions.filter((a) => a.kind === "changes").length;
-  if (changes) out.push({ id: "changes", tone: "warning", text: `${plural(changes, "customer")} asked for changes to ${changes === 1 ? "a quotation" : "their quotations"}.`, action: { label: "Review", href: "/dashboard/quotes?tab=attention" } });
+  if (changes) out.push({ id: "changes", tone: "warning", category: "urgent", text: `${plural(changes, "customer")} asked for changes to ${changes === 1 ? "a quotation" : "their quotations"}.`, why: "A customer asking for changes is still interested — a quick revised version is the shortest path to a booking.", action: { label: "Review", href: "/dashboard/quotes?tab=attention" } });
 
   const expSoon = quotes.filter((q) => isOpen(effectiveStatus(q)) && q.valid_until && q.valid_until >= today && q.valid_until <= tomorrow);
-  if (expSoon.length) out.push({ id: "expiring", tone: "warning", text: `${plural(expSoon.length, "quotation")} expire${expSoon.length === 1 ? "s" : ""} by tomorrow.`, action: { label: "View", href: `/dashboard/quotes?tab=open&expires_from=${today}&expires_to=${tomorrow}` } });
+  if (expSoon.length) {
+    const viewed = expSoon.filter((q) => q.view_count > 0).length;
+    out.push({ id: "expiring", tone: "warning", category: "urgent", text: `${plural(expSoon.length, "quotation")} expire${expSoon.length === 1 ? "s" : ""} by tomorrow.`, why: `Once a quotation expires the customer can no longer accept it online.${viewed ? ` ${viewed} of them ${viewed === 1 ? "was" : "were"} opened by the customer.` : ""}`, action: { label: "View", href: `/dashboard/quotes?tab=open&expires_from=${today}&expires_to=${tomorrow}` } });
+  }
 
+  const overdue = actions.filter((a) => a.kind === "payment" && a.due && a.due < today).length;
+  if (overdue) out.push({ id: "payments", tone: "warning", category: "urgent", text: `${plural(overdue, "payment")} ${overdue === 1 ? "is" : "are"} overdue.`, why: "Recorded payment milestones are past their due date — unpaid trips can block supplier confirmations.", action: { label: "Action Center", href: "/dashboard#actions" } });
+
+  const unconfirmed = actions.filter((a) => a.kind === "unconfirmed" && a.urgency !== "later").length;
+  if (unconfirmed) out.push({ id: "unconfirmed", tone: "warning", category: "urgent", text: `${plural(unconfirmed, "trip")} departing within 30 days ${unconfirmed === 1 ? "isn't" : "aren't"} marked as booked.`, why: "Accepted trips without a confirmed booking risk losing hotel or flight availability before departure.", action: { label: "Review", href: "/dashboard#actions" } });
+
+  // Changes
+  const conv = kpis.find((k) => k.id === "conversion");
+  if (conv?.change != null && Math.abs(conv.change) >= 3) {
+    out.push({ id: "conversion", tone: conv.change > 0 ? "positive" : "warning", category: "change", text: `Your win rate ${conv.change > 0 ? "increased" : "dropped"} ${Math.abs(conv.change).toFixed(0)} points vs. the previous ${span}.`, why: `Based on ${conv.sub.replace(/^of /, "")} in this period. Win rate = accepted ÷ quotations that reached a decision.`, action: { label: "Sales analysis", href: "/dashboard/analytics?tab=sales" } });
+  }
+  const rev = kpis.find((k) => k.id === "revenue");
+  if (rev?.change != null && Math.abs(rev.change) >= 20 && (rev.previous ?? 0) > 0) {
+    out.push({ id: "revenue", tone: rev.change > 0 ? "positive" : "warning", category: "change", text: `Accepted value is ${rev.change > 0 ? "up" : "down"} ${Math.abs(rev.change).toFixed(0)}% vs. the previous ${span}.`, why: `${rev.sub}. Compared with accepted quotations in the equally long period before.`, action: { label: "Performance", href: "/dashboard/analytics?tab=performance" } });
+  }
+
+  // Opportunities
   const silent = quotes.filter((q) => isOpen(effectiveStatus(q)) && q.sent_at && nowMs - Date.parse(q.sent_at) > 5 * DAY);
   const silentCustomers = new Set(silent.map((q) => q.customer_id ?? q.id)).size;
-  if (silentCustomers) out.push({ id: "silent", tone: "info", text: `${plural(silentCustomers, "customer")} ${silentCustomers === 1 ? "hasn't" : "haven't"} responded in over 5 days.`, action: { label: "Follow up", href: "/dashboard/quotes?tab=open&sort=updated&dir=asc" } });
-
-  const overdue = actions.filter((a) => a.kind === "payment" && a.urgency === "now").length;
-  if (overdue) out.push({ id: "payments", tone: "warning", text: `${plural(overdue, "payment")} ${overdue === 1 ? "is" : "are"} overdue.` });
-
-  const departures = actions.filter((a) => a.kind === "departure" && a.due && daysBetween(today, a.due) <= 7).length;
-  if (departures) out.push({ id: "departures", tone: "info", text: `${plural(departures, "trip")} depart${departures === 1 ? "s" : ""} in the next 7 days.`, action: { label: "Calendar", href: "/dashboard/calendar" } });
+  if (silentCustomers) out.push({ id: "silent", tone: "info", category: "opportunity", text: `${plural(silentCustomers, "customer")} ${silentCustomers === 1 ? "hasn't" : "haven't"} responded in over 5 days.`, why: "A short, friendly follow-up often brings an answer — open quotations aren't lost yet.", action: { label: "Follow up", href: "/dashboard/quotes?tab=open&sort=updated&dir=asc" } });
 
   const monthStart = `${today.slice(0, 7)}-01`;
   const dest = new Map<string, number>();
@@ -476,17 +543,16 @@ export function buildBriefing(input: { quotes: DashQuote[]; actions: ActionItem[
     if (key) dest.set(key, (dest.get(key) ?? 0) + 1);
   }
   const top = [...dest].sort((a, b) => b[1] - a[1])[0];
-  if (top && top[1] >= 2) out.push({ id: "destination", tone: "info", text: `${top[0]} is your most requested destination this month (${plural(top[1], "quotation")}).`, action: { label: "See them", href: `/dashboard/quotes?destination=${encodeURIComponent(top[0])}` } });
+  if (top && top[1] >= 2) out.push({ id: "destination", tone: "info", category: "opportunity", text: `${top[0]} is your most requested destination this month (${plural(top[1], "quotation")}).`, why: "Repeated demand is a signal to save a reusable package or negotiate better supplier rates for it.", action: { label: "See them", href: `/dashboard/quotes?destination=${encodeURIComponent(top[0])}` } });
 
-  const conv = kpis.find((k) => k.id === "conversion");
-  if (conv?.change != null && Math.abs(conv.change) >= 3) {
-    out.push({ id: "conversion", tone: conv.change > 0 ? "positive" : "warning", text: `Your conversion rate ${conv.change > 0 ? "increased" : "dropped"} ${Math.abs(conv.change).toFixed(0)} points vs. the previous ${range.label.replace(/^Last /, "").toLowerCase()}.`, action: { label: "Analytics", href: "/dashboard/analytics" } });
-  }
+  // Recommendations
+  const departures = actions.filter((a) => a.kind === "departure" && a.due && daysBetween(today, a.due) <= 7).length;
+  if (departures) out.push({ id: "departures", tone: "info", category: "recommendation", text: `${plural(departures, "trip")} depart${departures === 1 ? "s" : ""} in the next 7 days.`, why: "A pre-departure message with final details is a good moment to check documents and confirm transfers.", action: { label: "Calendar", href: "/dashboard/calendar" } });
 
   const incomplete = actions.filter((a) => a.kind === "incomplete").length;
-  if (incomplete) out.push({ id: "incomplete", tone: "info", text: `You have ${plural(incomplete, "incomplete quotation")}.`, action: { label: "Finish", href: "/dashboard/quotes?tab=draft" } });
+  if (incomplete) out.push({ id: "incomplete", tone: "info", category: "recommendation", text: `You have ${plural(incomplete, "incomplete quotation")}.`, why: "Drafts missing a customer, destination, dates or prices can't be sent yet.", action: { label: "Finish", href: "/dashboard/quotes?tab=draft" } });
 
-  return out.slice(0, 6);
+  return out.slice(0, 8);
 }
 
 // ── Agenda ──────────────────────────────────────────────────────────

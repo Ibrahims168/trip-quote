@@ -9,7 +9,7 @@ import type { ApiKeyView, AutomationView, MemberRole, RunView } from "@/lib/inte
 import { appUrl } from "@/lib/utils";
 import { Marketplace, type Tab } from "./marketplace";
 
-export const metadata: Metadata = { title: "Marketplace" };
+export const metadata: Metadata = { title: "Extensions" };
 
 const TABS: Tab[] = ["discover", "installed", "automations", "developer"];
 

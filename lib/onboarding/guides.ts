@@ -52,7 +52,7 @@ export const GUIDES: Guide[] = [
     steps: [
       "Home is your starting point. Type in the command box to search, open a page or describe a trip.",
       "Quick actions start the things you do most. Recent work lets you continue a draft in one click.",
-      "The sidebar has every area: Quotations, Customers, Packages & library, Calendar, AI tools, Analytics and the Marketplace.",
+      "The sidebar starts with AI Workspace (your chats and Smart Import), then Workspace (Overview, Quotations, Customers, Calendar, Tasks), Tools (Travel packages, Library & templates, Extensions), Business (Analytics) and Help. Fold any section, or pin the pages you use most to the top.",
       "Press Ctrl + K (⌘ K on Mac) on any page to open the command menu.",
     ],
     keywords: "home dashboard sidebar navigation overview start",
@@ -79,7 +79,7 @@ export const GUIDES: Guide[] = [
       "Choose the destination, arrival date and number of nights, then who's travelling.",
       "Pick the hotel type, meal plan, transfers and anything else included, such as flights or tours.",
       "Enter the selling price. Add the supplier cost to see your profit — it is never shown to the customer.",
-      "Optionally choose or add the customer, then click Create quotation. It's saved as a draft.",
+      "Optionally choose or add the customer, then click Generate quotation. It's saved as a draft.",
       "In the editor, add flight numbers and hotel details, review the itinerary and open Preview.",
       "When you're happy, share it from the Send to customer panel.",
     ],
@@ -132,7 +132,7 @@ export const GUIDES: Guide[] = [
       "Customers can accept, decline or request changes from their page.",
       "The Activity card shows when it was sent, opened and answered. Change requests also appear on Home.",
     ],
-    note: (c) => (c.tracking === "on" ? null : c.tracking === "upsell" ? "Seeing when customers open a quotation is part of the Professional plan." : "View tracking is off — turn on Quotation Activity Tracking in the Marketplace."),
+    note: (c) => (c.tracking === "on" ? null : c.tracking === "upsell" ? "Seeing when customers open a quotation is part of the Professional plan." : "View tracking is off — turn on Quotation Activity Tracking in Extensions."),
     keywords: "send share email whatsapp link track views accept decline",
   },
   {
@@ -170,14 +170,14 @@ export const GUIDES: Guide[] = [
   },
   // AI
   {
-    slug: "ai-assistant", title: "Get started with TripQuote AI", category: "ai", minutes: 2, tour: "ai-assistant", href: "/dashboard/ai",
-    summary: "Quotation drafts, itineraries and customer messages.",
+    slug: "ai-assistant", title: "Get started with the AI workspace", category: "ai", minutes: 2, tour: "ai-assistant", href: "/dashboard/home?tool=ask",
+    summary: "Ask questions, draft quotations and itineraries, and find anything from Home.",
     steps: [
-      "Open AI Assistant from the sidebar.",
-      "Quotation builder: paste a customer request to get a structured draft.",
-      "Itinerary: describe the trip to get a day-by-day plan you can insert into a quotation.",
-      "Writing: draft follow-ups and messages in English, Hebrew or Arabic.",
-      "Everything is a draft. AI never sets prices, confirms bookings or sends messages by itself.",
+      "Open Home and type in the composer — for example “Show my revenue this month” or “Find customers traveling next week”. These are free.",
+      "Paste a customer request to get a quotation draft, or ask for “a 10-day Japan itinerary”. AI requests are confirmed before they run.",
+      "Results appear as cards: open a draft beside the chat, edit it and send it to the quotation editor to add prices and save.",
+      "Attach screenshots or PDFs of confirmations to read them, or choose Write a message for emails and WhatsApp in English, Hebrew or Arabic.",
+      "Your chats are saved under Home in the sidebar. Everything is a draft — AI never sets prices or sends messages by itself.",
     ],
     note: aiNote,
     keywords: "ai assistant copilot draft generate gpt",
@@ -207,12 +207,12 @@ export const GUIDES: Guide[] = [
     keywords: "smart paste supplier message email whatsapp parse text",
   },
   {
-    slug: "smart-import", title: "Import screenshots and PDFs", category: "smart-import", minutes: 2, tour: "smart-import", href: "/dashboard/ai/import",
+    slug: "smart-import", title: "Import screenshots and PDFs", category: "smart-import", minutes: 2, tour: "smart-import", href: "/dashboard/home?tool=import",
     summary: "Read flight and hotel confirmations with TripQuote AI.",
     steps: [
-      "Open Smart Import and drop up to several screenshots or PDFs.",
-      "Optionally add a note about what to take, then click Extract services.",
-      "Check the extracted services. Unclear details are flagged, never guessed.",
+      "On Home, drop up to five screenshots or PDFs into the AI composer (or choose Smart Import mode and paste the offer text).",
+      "Optionally add a note about what to take, then send. Smart Import asks before using an AI request.",
+      "Check each service card. Unclear details are flagged, never guessed — edit, remove, approve or re-read any of them.",
       "Choose a new or existing quotation and add the services.",
     ],
     note: aiNote,
@@ -223,7 +223,7 @@ export const GUIDES: Guide[] = [
     slug: "library", title: "Build your library", category: "packages", minutes: 2, tour: "library", href: "/dashboard/library",
     summary: "Save hotels, transfers, activities and policies you sell often.",
     steps: [
-      "Open Packages & library and use + Add to save an item.",
+      "Open Library & templates and use + Add to save an item.",
       "In any quotation, click Save to library on a service to keep it.",
       "Insert saved items with From library in the editor.",
       "Star favourites to keep them at the top.",
@@ -231,11 +231,11 @@ export const GUIDES: Guide[] = [
     keywords: "library hotel transfer activity policy reuse",
   },
   {
-    slug: "packages", title: "Save and reuse whole packages", category: "packages", minutes: 1, href: "/dashboard/library",
+    slug: "packages", title: "Save and reuse whole packages", category: "packages", minutes: 1, href: "/dashboard/packages",
     summary: "Turn a finished quotation into a reusable package.",
     steps: [
       "Open a quotation and choose ••• → Save as reusable package.",
-      "Start a new quotation from it with Use saved package on Home, or from the library.",
+      "Start a new quotation from it with Use saved package on Home, or from Travel packages.",
       "The new quotation gets the package's services and itinerary — adjust dates and prices as needed.",
     ],
     keywords: "package template reuse saved",
@@ -257,7 +257,7 @@ export const GUIDES: Guide[] = [
     steps: [
       "The Overview's Action Center lists change requests, acceptances, expiring quotations and follow-ups that are due.",
       "Home shows the most urgent reminders and the next seven days.",
-      "Smart Follow-ups (in the Marketplace) decides when to nudge about unopened or viewed quotations.",
+      "Smart Follow-ups (in Extensions) decides when to nudge about unopened or viewed quotations.",
     ],
     keywords: "follow up reminder action center overdue expiry",
   },
@@ -275,10 +275,10 @@ export const GUIDES: Guide[] = [
   },
   // Extensions
   {
-    slug: "marketplace", title: "Explore the Marketplace", category: "extensions", minutes: 2, tour: "marketplace", href: "/dashboard/extensions",
+    slug: "marketplace", title: "Explore Extensions", category: "extensions", minutes: 2, tour: "marketplace", href: "/dashboard/extensions",
     summary: "Integrations and extensions for your agency.",
     steps: [
-      "Open Marketplace from the sidebar.",
+      "Open Extensions from the sidebar.",
       "Discover lists integrations such as WhatsApp, calendars and payments; open a card for details.",
       "Installed shows what's connected and switched on.",
       "Items marked Coming soon aren't available yet.",
@@ -290,7 +290,7 @@ export const GUIDES: Guide[] = [
     slug: "automations", title: "Automate routine work", category: "extensions", minutes: 2, href: "/dashboard/extensions?tab=automations",
     summary: "Run actions when something happens, e.g. a quotation is accepted.",
     steps: [
-      "Open Marketplace → Automations.",
+      "Open Extensions → Automations.",
       "Create an automation: choose a trigger, optional conditions and one or more actions.",
       "Turn it on. Recent runs show what happened each time.",
     ],

@@ -37,20 +37,11 @@ export const FEATURE_INTROS: FeatureIntro[] = [
     tour: "quote-builder", guide: "quotation-editor",
   },
   {
-    id: "intro:smart-import", route: "/dashboard/ai/import", feature: "smart-import",
+    id: "intro:smart-import", route: "/dashboard/home?tool=import", feature: "smart-import",
     title: "Smart Import reads your documents",
-    body: "Drop a flight confirmation, hotel reservation or supplier offer — or paste a screenshot — and check the services it finds. For plain text, Smart Paste in Quick create is instant and free.",
+    body: "Drop a flight confirmation, hotel reservation or supplier offer into the composer — or paste a screenshot — and check the services it finds right in the chat. For plain text, Smart Paste in Quick create is instant and free.",
     example: "Screenshot of an airline confirmation email",
     tour: "smart-import", guide: "smart-import",
-  },
-  {
-    id: "intro:ai", route: "/dashboard/ai", feature: "ai",
-    title: "Describe the trip, get a draft",
-    body: "Paste a customer's request and TripQuote AI drafts the quotation — you review every detail and set the prices.",
-    example: "Family of 4 to Dubai, 5 nights in April, 4-star near the beach, budget around $6,000",
-    shortcut: "Ctrl + J opens the Copilot on any page",
-    tour: "ai-assistant", guide: "ai-assistant",
-    when: (c) => c.ai !== "off",
   },
   {
     id: "intro:customers", route: "/dashboard/customers", feature: "customers",

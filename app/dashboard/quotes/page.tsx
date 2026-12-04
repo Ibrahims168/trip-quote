@@ -27,25 +27,34 @@ export default async function QuotesPage({ searchParams }: { searchParams: Promi
   const cur = ctx.agency.default_currency;
   const today = new Date().toISOString().slice(0, 10);
 
+  // Main list (server-side filtering, sorting, pagination). Started right away — every query below runs
+  // in parallel; only the "Needs attention" tab has to wait for the attention ids.
+  const pageSize = view === "table" ? f.size : 500;
+  const from = view === "table" ? (f.page - 1) * f.size : 0;
+  const loadList = async (attentionIds: string[]) => {
+    const { query } = await applyQuoteFilters(supabase.from("quotes").select(LIST_COLUMNS, { count: "exact" }), f, supabase, attentionIds);
+    return query.order(sortColumn(f.sort), { ascending: f.dir === "asc", nullsFirst: false }).order("created_at", { ascending: false }).range(from, from + pageSize - 1);
+  };
+  const earlyList = f.tab === "attention" ? null : loadList([]);
+
   // Overview dataset: every non-archived quotation (lightweight columns) → stats, tab counts, attention
-  const { data: all, error: overviewError } = await supabase
-    .from("quotes")
-    .select("id, reference, title, status, currency, total, profit, created_at, updated_at, sent_at, responded_at, valid_until, last_viewed_at, view_count, public_token, in_negotiation, tags, destination, customer:customers(full_name, phone, email)")
-    .is("archived_at", null)
-    .order("updated_at", { ascending: false })
-    .limit(5000);
-
-  if (overviewError) return <MigrationNeeded />;
-
-  const overview = (all ?? []) as unknown as (InsightQuote & { in_negotiation: boolean; tags: string[]; destination: string })[];
-
-  const [{ data: changeEvents }, { data: dueFollowUps }, { count: archivedCount }, { data: members }, { data: customers }] = await Promise.all([
+  const [{ data: all, error: overviewError }, { data: changeEvents }, { data: dueFollowUps }, { count: archivedCount }, { data: profiles }, { data: customers }] = await Promise.all([
+    supabase
+      .from("quotes")
+      .select("id, reference, title, status, currency, total, profit, created_at, updated_at, sent_at, responded_at, valid_until, last_viewed_at, view_count, public_token, in_negotiation, tags, destination, customer:customers(full_name, phone, email)")
+      .is("archived_at", null)
+      .order("updated_at", { ascending: false })
+      .limit(5000),
     supabase.from("quote_events").select("quote_id, meta, created_at").eq("type", "change_requested").order("created_at", { ascending: false }).limit(300),
     supabase.from("follow_ups").select("quote_id, due_date, note").is("done_at", null).not("quote_id", "is", null).lte("due_date", today).limit(500),
     supabase.from("quotes").select("id", { count: "exact", head: true }).not("archived_at", "is", null),
-    supabase.from("agency_members").select("user_id, role").eq("agency_id", ctx.agency.id),
+    // Row-level security limits profiles to this agency's members, so no member lookup is needed first.
+    supabase.from("profiles").select("id, full_name, email"),
     supabase.from("customers").select("id, full_name").order("full_name").limit(1000),
   ]);
+
+  if (overviewError) return <MigrationNeeded />;
+  const overview = (all ?? []) as unknown as (InsightQuote & { in_negotiation: boolean; tags: string[]; destination: string })[];
 
   const requests = new Map<string, { created_at: string; note: string }>();
   for (const e of changeEvents ?? []) if (!requests.has(e.quote_id)) requests.set(e.quote_id, { created_at: e.created_at, note: String((e.meta as { note?: string })?.note ?? "") });
@@ -75,18 +84,8 @@ export default async function QuotesPage({ searchParams }: { searchParams: Promi
     currency: cur,
   };
 
-  // Main list (server-side filtering, sorting, pagination)
-  const pageSize = view === "table" ? f.size : 500;
-  const from = view === "table" ? (f.page - 1) * f.size : 0;
-  const { query } = await applyQuoteFilters(supabase.from("quotes").select(LIST_COLUMNS, { count: "exact" }), f, supabase, attentionIds);
-  const { data: rows, count } = await query
-    .order(sortColumn(f.sort), { ascending: f.dir === "asc", nullsFirst: false })
-    .order("created_at", { ascending: false })
-    .range(from, from + pageSize - 1);
-
-  const ids = (members ?? []).map((m) => m.user_id);
-  const { data: profiles } = ids.length > 1 ? await supabase.from("profiles").select("id, full_name, email").in("id", ids) : { data: [] };
-  const team = (profiles ?? []).map((p) => ({ id: p.id as string, name: (p.full_name as string) || (p.email as string) || "Member" }));
+  const { data: rows, count } = await (earlyList ?? loadList(attentionIds));
+  const team = ((profiles ?? []).length > 1 ? profiles ?? [] : []).map((p) => ({ id: p.id as string, name: (p.full_name as string) || (p.email as string) || "Member" }));
 
   const list: WorkspaceRow[] = ((rows ?? []) as unknown as (WorkspaceRow & { status: string })[]).map((r) => ({
     ...r,

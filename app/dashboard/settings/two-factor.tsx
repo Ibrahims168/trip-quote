@@ -2,7 +2,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { KeyRound, ShieldCheck, Smartphone } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
+// The browser Supabase client is loaded only when needed (uploads / sign-in security), keeping it out of the page bundle.
+const browserClient = () => import("@/lib/supabase/client").then((m) => m.createClient());
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
 import { recordMfaChange } from "./actions";
@@ -23,7 +24,7 @@ export function TwoFactor() {
   const [unavailable, setUnavailable] = useState(false);
 
   const load = useCallback(async () => {
-    const { data, error } = await createClient().auth.mfa.listFactors();
+    const { data, error } = await (await browserClient()).auth.mfa.listFactors();
     if (error) { setUnavailable(true); setFactors([]); return; }
     setFactors((data?.totp ?? []).filter((f) => f.status === "verified") as Factor[]);
   }, []);
@@ -31,7 +32,7 @@ export function TwoFactor() {
 
   async function start() {
     setBusy(true);
-    const supabase = createClient();
+    const supabase = (await browserClient());
     // Clear abandoned, unverified attempts so a fresh QR code can be issued.
     const { data: existing } = await supabase.auth.mfa.listFactors();
     for (const f of existing?.all ?? []) if (f.status !== "verified") await supabase.auth.mfa.unenroll({ factorId: f.id });
@@ -49,7 +50,7 @@ export function TwoFactor() {
     e.preventDefault();
     if (!enrolling || busy) return;
     setBusy(true);
-    const { error } = await createClient().auth.mfa.challengeAndVerify({ factorId: enrolling.factorId, code: code.trim() });
+    const { error } = await (await browserClient()).auth.mfa.challengeAndVerify({ factorId: enrolling.factorId, code: code.trim() });
     setBusy(false);
     if (error) return void toast.error("That code didn't match. Check the time on your phone and try the newest code.");
     await recordMfaChange(true);
@@ -61,7 +62,7 @@ export function TwoFactor() {
   async function remove(f: Factor) {
     if (!confirm("Turn off two-factor authentication? Your account will only be protected by your password.")) return;
     setBusy(true);
-    const { error } = await createClient().auth.mfa.unenroll({ factorId: f.id });
+    const { error } = await (await browserClient()).auth.mfa.unenroll({ factorId: f.id });
     setBusy(false);
     if (error) return void toast.error("Couldn't turn it off. Sign out and back in with your code, then try again.");
     await recordMfaChange(false);

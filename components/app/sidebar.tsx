@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { createPortal } from "react-dom";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
-  BarChart3, CalendarDays, House, ChevronRight, FileText, LayoutDashboard, Library, LifeBuoy, Menu, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Plus, Puzzle, ScanLine, Search, Settings, Sparkles, Users, X,
+  BarChart3, CalendarDays, ChevronDown, ChevronRight, FileText, LayoutDashboard, Library, LifeBuoy, ListTodo, Menu, MoreHorizontal, Package, PanelLeftClose, PanelLeftOpen, Pin, PinOff, Plus, Puzzle, Search, Settings, Sparkles, Users, X,
 } from "lucide-react";
 import { Logo, LogoMark } from "@/components/logo";
 import { NotificationBell } from "@/components/app/notification-bell";
@@ -12,9 +12,11 @@ import { Button } from "@/components/ui/button";
 import { AccountMenu } from "@/components/app/account-menu";
 import { useCommandMenu } from "@/components/app/command-menu";
 import { cn } from "@/lib/utils";
-import { SIDEBAR_COOKIE, SIDEBAR_DENSITY_KEY, SIDEBAR_WIDTH, pickNavLevel, type NavLevel, type SidebarDensity } from "@/lib/sidebar";
+import { SIDEBAR_COOKIE, SIDEBAR_DENSITY_KEY, SIDEBAR_WIDTH, NAV_PREFS_COOKIE, MAX_PINS, pickNavLevel, recentChatSlots, movedKeys, movableCount, CHAT_BASE, CHAT_RECENT_MAX, type FitGroup, type NavLevel, type NavPrefs, type SidebarDensity } from "@/lib/sidebar";
+import { goHint } from "@/lib/shortcuts";
 import { CATALOG_UPDATED_AT } from "@/lib/extensions/registry";
 import { AiButton } from "@/components/ai/ai-button";
+import { ChatHistoryDialog, HOME_RESET_EVENT, SidebarChats } from "@/components/home/ai/chat-history";
 
 const EXT_SEEN_KEY = "tq-ext-seen";
 /** True when the catalog gained extensions since this browser last opened the marketplace. */
@@ -35,41 +37,40 @@ function useNewExtensions() {
 }
 
 /**
- * `priority`: when vertical space runs out, the highest numbers move into the
- * "More" menu first. 0 = always visible.
+ * Navigation. `priority`: when vertical space runs out, the highest numbers move
+ * into the "More" menu first; 0 = always visible. Only pages that exist and work
+ * are listed — new areas (e.g. Finances, Suppliers) join a section once they ship.
  */
 type NavItem = { href: string; label: string; icon: typeof FileText; exact?: boolean; dot?: "extensions"; priority: number };
-const GROUPS: { label: string; items: NavItem[] }[] = [
+type Section = { id: string; label: string; items: NavItem[] };
+
+/** The AI workspace is the home of the app: a standalone item above the sections, with its chats under it. */
+const AI_ITEM: NavItem = { href: "/dashboard/home", label: "AI Workspace", icon: Sparkles, exact: true, priority: 0 };
+const SECTIONS: Section[] = [
   {
+    id: "workspace",
     label: "Workspace",
     items: [
-      { href: "/dashboard/home", label: "Home", icon: House, exact: true, priority: 0 },
       { href: "/dashboard", label: "Overview", icon: LayoutDashboard, exact: true, priority: 1 },
       { href: "/dashboard/quotes", label: "Quotations", icon: FileText, priority: 0 },
       { href: "/dashboard/customers", label: "Customers", icon: Users, priority: 0 },
-      { href: "/dashboard/library", label: "Packages & library", icon: Library, priority: 3 },
       { href: "/dashboard/calendar", label: "Calendar", icon: CalendarDays, priority: 5 },
+      { href: "/dashboard/tasks", label: "Tasks & follow-ups", icon: ListTodo, priority: 2 },
     ],
   },
   {
+    id: "tools",
     label: "Tools",
     items: [
-      { href: "/dashboard/ai", label: "AI Assistant", icon: Sparkles, exact: true, priority: 2 },
-      { href: "/dashboard/ai/import", label: "Smart Import", icon: ScanLine, priority: 7 },
+      { href: "/dashboard/packages", label: "Travel packages", icon: Package, priority: 4 },
+      { href: "/dashboard/library", label: "Library & templates", icon: Library, priority: 6 },
+      { href: "/dashboard/extensions", label: "Extensions", icon: Puzzle, dot: "extensions", priority: 7 },
     ],
   },
-  {
-    label: "Business",
-    items: [
-      { href: "/dashboard/analytics", label: "Analytics", icon: BarChart3, priority: 4 },
-      { href: "/dashboard/extensions", label: "Marketplace", icon: Puzzle, dot: "extensions", priority: 6 },
-    ],
-  },
-  { label: "Help", items: [{ href: "/dashboard/support", label: "Help & support", icon: LifeBuoy, priority: 8 }] },
+  { id: "business", label: "Business", items: [{ href: "/dashboard/analytics", label: "Analytics", icon: BarChart3, priority: 3 }] },
+  { id: "help", label: "Help", items: [{ href: "/dashboard/support", label: "Help & support", icon: LifeBuoy, priority: 8 }] },
 ];
-const ALL_ITEMS = GROUPS.flatMap((g) => g.items);
-const MOVABLE = [...ALL_ITEMS].filter((i) => i.priority > 0).sort((a, b) => b.priority - a.priority);
-const PRIORITIES = GROUPS.map((g) => g.items.map((i) => i.priority));
+const ALL_ITEMS = SECTIONS.flatMap((s) => s.items);
 
 const isTyping = (el: Element | null) => !!el && (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement || (el as HTMLElement).isContentEditable);
 const isActive = (path: string, href: string, exact?: boolean) => (exact ? path === href : path === href || path.startsWith(href + "/"));
@@ -110,10 +111,14 @@ function Label({ collapsed, children, className }: { collapsed: boolean; childre
 
 function NavLink({ n, collapsed, compact, active, dot, onNavigate }: { n: NavItem; collapsed: boolean; compact: boolean; active: boolean; dot: boolean; onNavigate?: () => void }) {
   return (
-    <Tip label={dot ? `${n.label} · New` : n.label} show={collapsed}>
+    <Tip label={dot ? `${n.label} · New` : n.label} hint={goHint(n.href)} show={collapsed}>
       <Link
         href={n.href}
-        onClick={onNavigate}
+        onClick={() => {
+          // Same page, so Next won't remount Home: tell it to close the open chat.
+          if (n.href === "/dashboard/home" && window.location.pathname === "/dashboard/home") window.dispatchEvent(new Event(HOME_RESET_EVENT));
+          onNavigate?.();
+        }}
         data-tour={`nav:${n.href === "/dashboard" ? "overview" : n.href.split("/").pop()}`}
         aria-current={active ? "page" : undefined}
         aria-label={collapsed ? n.label : undefined}
@@ -125,20 +130,45 @@ function NavLink({ n, collapsed, compact, active, dot, onNavigate }: { n: NavIte
         )}
       >
         <span className="relative shrink-0">
-          <n.icon className={cn("size-4", active && "text-primary")} />
+          <n.icon className={cn("size-4 transition-colors duration-150", active && "text-primary")} />
           {dot && <span className={cn("absolute -end-0.5 -top-0.5 size-[7px] rounded-full bg-primary ring-2 ring-sidebar transition-opacity duration-150", collapsed ? "opacity-100" : "opacity-0")} aria-hidden />}
         </span>
         <Label collapsed={collapsed} className={cn(dot && !collapsed && "flex flex-1 items-center")}>
           {n.label}
-          {dot && <span className="ms-auto rounded-full bg-primary-soft px-1.5 py-px text-[10.5px] font-medium text-primary">New<span className="sr-only"> extensions available</span></span>}
+          {dot && <span className="ms-auto rounded-full bg-primary-soft px-1.5 py-px text-[10.5px] font-medium text-primary transition-opacity group-hover/item:opacity-0">New<span className="sr-only"> extensions available</span></span>}
         </Label>
       </Link>
     </Tip>
   );
 }
 
+/** A nav row with a pin toggle that appears on hover/focus (pointer devices, expanded sidebar only). */
+function NavRow({ n, collapsed, compact, active, dot, pinned, canPin, onPin, onNavigate }: {
+  n: NavItem; collapsed: boolean; compact: boolean; active: boolean; dot: boolean; pinned: boolean; canPin: boolean; onPin: () => void; onNavigate?: () => void;
+}) {
+  return (
+    <div className="group/item relative">
+      <NavLink n={n} collapsed={collapsed} compact={compact} active={active} dot={dot} onNavigate={onNavigate} />
+      {!collapsed && (pinned || canPin) && (
+        <button
+          type="button"
+          onClick={onPin}
+          aria-label={pinned ? `Unpin ${n.label}` : `Pin ${n.label} to the top`}
+          title={pinned ? "Unpin" : "Pin to the top"}
+          className={cn(
+            "absolute end-1 top-1/2 grid size-6 -translate-y-1/2 place-items-center rounded text-muted-foreground opacity-0 transition-opacity duration-150 hover:bg-muted hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring group-hover/item:opacity-100 [@media(hover:none)]:hidden",
+          )}
+        >
+          {pinned ? <PinOff className="size-3.5" /> : <Pin className="size-3.5" />}
+        </button>
+      )}
+    </div>
+  );
+}
+
 /** "More" flyout: pages that didn't fit, always one click away. Opens to the right of the sidebar. */
-function MoreMenu({ items, collapsed, compact, path, newExtensions, onNavigate }: { items: NavItem[]; collapsed: boolean; compact: boolean; path: string; newExtensions: boolean; onNavigate?: () => void }) {
+function MoreMenu({ sections, collapsed, compact, path, newExtensions, onNavigate }: { sections: Section[]; collapsed: boolean; compact: boolean; path: string; newExtensions: boolean; onNavigate?: () => void }) {
+  const items = sections.flatMap((s) => s.items);
   const [open, setOpen] = useState(false);
   const btn = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -198,11 +228,10 @@ function MoreMenu({ items, collapsed, compact, path, newExtensions, onNavigate }
       </Tip>
       {open && createPortal(
         <div ref={panel} role="menu" aria-label="More pages" style={{ left: pos?.left ?? -9999, top: pos?.top ?? -9999 }} className="fixed z-[70] w-[240px] animate-[dialog-in_130ms_cubic-bezier(0.2,0.7,0.2,1)] rounded-xl border bg-card p-1.5 shadow-[0_16px_48px_-12px_rgba(0,0,0,0.35)]">
-          {GROUPS.map((g) => {
-            const list = g.items.filter((i) => items.includes(i));
-            if (!list.length) return null;
+          {sections.map((g) => {
+            const list = g.items;
             return (
-              <div key={g.label} className="py-0.5">
+              <div key={g.id} className="py-0.5">
                 <p className="px-2 pt-1 pb-0.5 text-[10.5px] font-medium tracking-[0.08em] text-muted-foreground/70 uppercase">{g.label}</p>
                 {list.map((n) => {
                   const on = isActive(path, n.href, n.exact);
@@ -225,39 +254,88 @@ function MoreMenu({ items, collapsed, compact, path, newExtensions, onNavigate }
   );
 }
 
-function SidebarBody({ collapsed, onNavigate, agencyName, userName, email, planName, fitToHeight, density, onDensity }: {
+function SidebarBody({ collapsed, onNavigate, agencyName, userName, email, planName, fitToHeight, density, onDensity, nav, onNav }: {
   collapsed: boolean; onNavigate?: () => void; agencyName: string; userName: string; email: string; planName: string; fitToHeight: boolean; density: SidebarDensity; onDensity: (d: SidebarDensity) => void;
+  nav: NavPrefs; onNav: (next: NavPrefs) => void;
 }) {
   const path = usePathname();
   const cmd = useCommandMenu();
   const newExtensions = useNewExtensions();
   const navRef = useRef<HTMLElement>(null);
   const [level, setLevel] = useState<NavLevel | null>(null);
+  const [recent, setRecent] = useState(fitToHeight ? 0 : CHAT_RECENT_MAX);
+
+  // Sections as shown: "Pinned" first (pinned pages leave their home section, so nothing is listed twice).
+  // A folded section shows only the page you're on; the icon-only sidebar always shows every icon.
+  const sections = useMemo(() => {
+    const pinned = nav.pins.map((h) => ALL_ITEMS.find((i) => i.href === h)).filter((x): x is NavItem => Boolean(x));
+    const list: Section[] = [
+      ...(pinned.length ? [{ id: "pinned", label: "Pinned", items: pinned }] : []),
+      ...SECTIONS.map((s) => ({ ...s, items: s.items.filter((i) => !nav.pins.includes(i.href)) })).filter((s) => s.items.length),
+    ];
+    return list.map((s) => {
+      const folded = !collapsed && nav.folded.includes(s.id);
+      return { ...s, folded, items: folded ? s.items.filter((i) => isActive(path, i.href, i.exact)) : s.items };
+    });
+  }, [nav, collapsed, path]);
+
+  // What the fit measures: the AI item (no header), then each section. Pinned pages never move into More.
+  const fitGroups = useMemo<FitGroup[]>(() => [
+    { items: [0], header: false },
+    ...sections.map((s) => ({ items: s.items.map((i) => (s.id === "pinned" ? 0 : i.priority)), folded: s.folded })),
+  ], [sections]);
+  const fitKey = JSON.stringify(fitGroups);
+  const fitRef = useRef(fitGroups);
+  fitRef.current = fitGroups;
 
   // Fit the navigation to the available height: comfortable → compact → "More" menu → (last resort) scroll.
+  // The chat block under AI Workspace has a fixed height and is part of the sum, so loading chats can
+  // never push the layout into another level.
   useLayoutEffect(() => {
     const el = navRef.current;
-    if (!el || !fitToHeight) { setLevel(null); return; }
-    const measure = () => setLevel(pickNavLevel(PRIORITIES, el.clientHeight, density));
-    measure();
-    const ro = new ResizeObserver(measure);
+    if (!el || !fitToHeight) { setLevel(null); setRecent(CHAT_RECENT_MAX); return; }
+    let lastH = -1;
+    const measure = (force = false) => {
+      const h = el.clientHeight;
+      if (h === lastH && !force) return; // width-only changes (e.g. a scrollbar appearing) don't refit
+      lastH = h;
+      const extra = collapsed ? 0 : CHAT_BASE;
+      const next = pickNavLevel(fitRef.current, h, density, extra);
+      setLevel((cur) => (cur && cur.density === next.density && cur.moved === next.moved && cur.scroll === next.scroll ? cur : next));
+      setRecent(collapsed ? 0 : recentChatSlots(fitRef.current, next, h, extra));
+    };
+    measure(true);
+    const ro = new ResizeObserver(() => measure());
     ro.observe(el);
     return () => ro.disconnect();
-  }, [fitToHeight, density]);
+  }, [fitToHeight, density, collapsed, fitKey]);
 
-  // Verify against the real DOM (fonts, zoom, rounding): if it still overflows, move one more page into More.
+  // Verify against the real DOM (fonts, zoom, rounding): if it still overflows, drop recent chats, then tighten.
   useLayoutEffect(() => {
     const el = navRef.current;
     if (!el || !level || level.scroll || el.scrollHeight <= el.clientHeight + 1) return;
-    const movable = PRIORITIES.flat().filter((p) => p > 0).length;
+    if (recent > 0) { setRecent(0); return; }
+    const movable = movableCount(fitRef.current);
     setLevel(level.moved < movable ? { density: level.density === "comfortable" && density === "auto" ? "compact" : level.density, moved: level.density === "comfortable" && density === "auto" ? level.moved : level.moved + 1, scroll: false } : { ...level, scroll: true });
-  }, [level, density]);
+  }, [level, density, recent, fitKey]);
 
   const compact = fitToHeight ? (level ? level.density === "compact" : density === "compact") : false;
-  const movedSet = useMemo(() => new Set((level ? MOVABLE.slice(0, level.moved) : []).map((i) => i.href)), [level]);
-  const moreItems = ALL_ITEMS.filter((i) => movedSet.has(i.href));
-  const groups = GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => !movedSet.has(i.href)) })).filter((g) => g.items.length);
+  const moved = useMemo(() => {
+    const keys = movedKeys(fitGroups, level?.moved ?? 0);
+    const out = new Set<string>();
+    fitGroups.forEach((g, gi) => g.items.forEach((_, ii) => { if (keys.has(`${gi}:${ii}`)) out.add(sections[gi - 1]!.items[ii]!.href); }));
+    return out;
+  }, [fitGroups, level, sections]);
+  const moreSections = sections.map((s) => ({ ...s, items: s.items.filter((i) => moved.has(i.href)) })).filter((s) => s.items.length);
+  const shownSections = sections.map((s) => ({ ...s, items: s.items.filter((i) => !moved.has(i.href)) })).filter((s) => s.items.length || s.folded);
   const scroll = !fitToHeight || level?.scroll || !level;
+
+  const togglePin = (href: string) => {
+    const pinned = nav.pins.includes(href);
+    onNav({ ...nav, pins: pinned ? nav.pins.filter((h) => h !== href) : [...nav.pins, href].slice(0, MAX_PINS) });
+  };
+  const toggleFold = (id: string) => onNav({ ...nav, folded: nav.folded.includes(id) ? nav.folded.filter((x) => x !== id) : [...nav.folded, id] });
+  const canPin = nav.pins.length < MAX_PINS;
 
   return (
     <>
@@ -288,28 +366,60 @@ function SidebarBody({ collapsed, onNavigate, agencyName, userName, email, planN
           !level && fitToHeight && "[@media(max-height:820px)]:[&_a]:h-7",
         )}
       >
-        <div className={cn(compact ? "space-y-[9px]" : "space-y-4")}>
-          {groups.map((g, gi) => (
-            <div key={g.label} role="group" aria-label={g.label}>
-              {/* Header: quiet uppercase label (comfortable + expanded); a hairline divider when compact or collapsed. */}
-              {!compact && (
-                <div className="relative mb-1.5 h-4" aria-hidden>
-                  <p className={cn("absolute inset-0 flex items-center px-2.5 text-[10.5px] font-medium tracking-[0.08em] whitespace-nowrap text-muted-foreground/60 uppercase transition-opacity duration-150", collapsed ? "opacity-0" : "opacity-100 delay-100")}>{g.label}</p>
-                  {gi > 0 && <span className={cn("absolute inset-x-2 top-1/2 h-px bg-border transition-opacity duration-150", collapsed ? "opacity-100" : "opacity-0")} />}
+        <div className={cn(compact ? "space-y-[6px]" : "space-y-[14px]")}>
+          {/* AI Workspace: standalone, with its conversations right under it. */}
+          <div>
+            <NavLink n={AI_ITEM} collapsed={collapsed} compact={compact} active={isActive(path, AI_ITEM.href, true)} dot={false} onNavigate={onNavigate} />
+            <SidebarChats collapsed={collapsed} recent={recent} onNavigate={onNavigate} />
+          </div>
+
+          {shownSections.map((s) => (
+            <div key={s.id} role="group" aria-labelledby={`nav-h-${s.id}`}>
+              {/* Header: a quiet uppercase toggle when expanded; a hairline divider in the icon-only sidebar. */}
+              <div className={cn("relative", compact ? "h-5" : "mb-1.5 h-4")}>
+                <button
+                  id={`nav-h-${s.id}`}
+                  type="button"
+                  onClick={() => toggleFold(s.id)}
+                  aria-expanded={!s.folded}
+                  aria-controls={`nav-s-${s.id}`}
+                  tabIndex={collapsed ? -1 : 0}
+                  className={cn(
+                    "group/sec absolute inset-0 flex w-full items-center gap-1 rounded px-2.5 text-start text-[10.5px] font-medium tracking-[0.08em] whitespace-nowrap text-muted-foreground/60 uppercase transition-[opacity,color] duration-150 hover:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    collapsed ? "pointer-events-none opacity-0" : "opacity-100 delay-100",
+                  )}
+                >
+                  {s.id === "pinned" && <Pin className="size-2.5" aria-hidden />}
+                  {s.label}
+                  <ChevronDown className={cn("size-3 transition-[transform,opacity] duration-150", s.folded ? "-rotate-90 opacity-100" : "opacity-0 group-hover/sec:opacity-100 group-focus-visible/sec:opacity-100")} aria-hidden />
+                  {s.folded && <span className="sr-only"> (collapsed)</span>}
+                </button>
+                <span className={cn("pointer-events-none absolute inset-x-2 top-1/2 h-px bg-border transition-opacity duration-150", collapsed ? "opacity-100" : "opacity-0")} aria-hidden />
+              </div>
+              {s.items.length > 0 && (
+                <div id={`nav-s-${s.id}`} className={cn(!compact && "space-y-px")}>
+                  {s.items.map((n) => (
+                    <NavRow
+                      key={n.href}
+                      n={n}
+                      collapsed={collapsed}
+                      compact={compact}
+                      active={isActive(path, n.href, n.exact)}
+                      dot={n.dot === "extensions" && newExtensions && !isActive(path, n.href)}
+                      pinned={nav.pins.includes(n.href)}
+                      canPin={canPin}
+                      onPin={() => togglePin(n.href)}
+                      onNavigate={onNavigate}
+                    />
+                  ))}
                 </div>
               )}
-              {compact && gi > 0 && <span className="mx-2 mb-[8px] block h-px bg-border/70" aria-hidden />}
-              <div className={cn(!compact && "space-y-px")}>
-                {g.items.map((n) => (
-                  <NavLink key={n.href} n={n} collapsed={collapsed} compact={compact} active={isActive(path, n.href, n.exact)} dot={n.dot === "extensions" && newExtensions && !isActive(path, n.href)} onNavigate={onNavigate} />
-                ))}
-              </div>
             </div>
           ))}
-          {moreItems.length > 0 && (
+          {moreSections.length > 0 && (
             <div>
-              <span className="mx-2 mb-[8px] block h-px bg-border/70" aria-hidden />
-              <MoreMenu items={moreItems} collapsed={collapsed} compact={compact} path={path} newExtensions={newExtensions} onNavigate={onNavigate} />
+              <span className="mx-2 mb-[5px] block h-px bg-border/70" aria-hidden />
+              <MoreMenu sections={moreSections} collapsed={collapsed} compact={compact} path={path} newExtensions={newExtensions} onNavigate={onNavigate} />
             </div>
           )}
         </div>
@@ -332,8 +442,14 @@ function SidebarBody({ collapsed, onNavigate, agencyName, userName, email, planN
   );
 }
 
-export function Sidebar({ agencyName, userName, email, planName, defaultCollapsed = false }: { agencyName: string; userName: string; email: string; planName: string; defaultCollapsed?: boolean }) {
+export function Sidebar({ agencyName, userName, email, planName, defaultCollapsed = false, defaultNav = { pins: [], folded: [] } }: { agencyName: string; userName: string; email: string; planName: string; defaultCollapsed?: boolean; defaultNav?: NavPrefs }) {
   const [collapsed, setCollapsed] = useState(defaultCollapsed);
+  // Pinned pages and folded sections, remembered per browser (cookie, so the server renders them — no flash).
+  const [nav, setNavState] = useState<NavPrefs>(defaultNav);
+  const setNav = useCallback((next: NavPrefs) => {
+    setNavState(next);
+    document.cookie = `${NAV_PREFS_COOKIE}=${encodeURIComponent(JSON.stringify(next))}; path=/; max-age=31536000; samesite=lax`;
+  }, []);
   const [ready, setReady] = useState(false);
   const [drawer, setDrawer] = useState(false);
   const [density, setDensity] = useState<SidebarDensity>("auto");
@@ -389,10 +505,11 @@ export function Sidebar({ agencyName, userName, email, planName, defaultCollapse
     return () => { document.body.style.overflow = ""; window.removeEventListener("keydown", k); };
   }, [drawer]);
 
-  const props = { agencyName, userName, email, planName };
+  const props = { agencyName, userName, email, planName, nav, onNav: setNav };
 
   return (
     <>
+      <ChatHistoryDialog />
       {/* Desktop: exactly one viewport tall, never adds a page scrollbar */}
       <aside
         className={cn("sticky top-0 hidden h-dvh max-h-dvh shrink-0 flex-col overflow-hidden border-e bg-sidebar lg:flex", ready && "transition-[width] duration-[250ms] ease-[cubic-bezier(0.2,0.7,0.2,1)] motion-reduce:transition-none")}

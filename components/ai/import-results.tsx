@@ -4,10 +4,10 @@ import { AlertTriangle, ChevronDown, ShieldAlert, Wand2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input, Select, Textarea } from "@/components/ui/input";
 import { CATEGORIES, CATEGORY_ORDER, type ItemCategory } from "@/lib/quote-config";
-import { priceFromMarkup, round2 } from "@/lib/pricing";
+import { priceFromMarkup } from "@/lib/pricing";
+import type { ImportRow } from "@/lib/ai/import-rows";
 import { cn } from "@/lib/utils";
 import type { ImportResult } from "@/lib/ai/schemas";
-import type { HandoffItem } from "@/lib/ai/client";
 import { Confidence, Notice, SourceTag } from "./parts";
 
 /**
@@ -16,65 +16,7 @@ import { Confidence, Notice, SourceTag } from "./parts";
  * the supplier's stated price (selling price is set by the agent or by an
  * explicit markup — calculated by TripQuote, not the AI).
  */
-export interface ImportRow {
-  include: boolean;
-  category: ItemCategory;
-  title: string;
-  description: string;
-  details: string; // "key: value" per line
-  quantity: string;
-  unit_cost: string;
-  unit_price: string;
-  confidence: "high" | "medium" | "low";
-  uncertain: string[];
-  evidence: string;
-  ref: string | null;
-  file: number;
-  costNote: string | null;
-}
-
-export function rowsFromImport(r: ImportResult): ImportRow[] {
-  return r.services.map((s) => {
-    let unit: number | null = s.supplier_price;
-    let costNote: string | null = null;
-    if (s.supplier_price !== null && s.price_is_total && s.quantity && s.quantity > 1) {
-      unit = round2(s.supplier_price / s.quantity);
-      costNote = `Document total ${s.supplier_price} ÷ ${s.quantity}`;
-    } else if (s.supplier_price !== null && s.price_is_total === null) costNote = "Unclear if per person or total";
-    return {
-      include: true,
-      category: s.category,
-      title: s.title,
-      description: s.description,
-      details: s.details.map((d) => `${d.key}: ${d.value}`).join("\n"),
-      quantity: s.quantity ? String(s.quantity) : "1",
-      unit_cost: unit !== null ? String(unit) : "",
-      unit_price: "",
-      confidence: s.confidence,
-      uncertain: s.uncertain_fields.map((f) => f.toLowerCase()),
-      evidence: s.evidence,
-      ref: s.confirmation_ref,
-      file: s.source_file,
-      costNote,
-    };
-  });
-}
-
-export function rowsToItems(rows: ImportRow[]): HandoffItem[] {
-  return rows.filter((r) => r.include && r.title.trim()).map((r) => {
-    const details: Record<string, string> = {};
-    for (const line of r.details.split("\n")) {
-      const i = line.indexOf(":");
-      if (i > 0) {
-        const k = line.slice(0, i).trim().toLowerCase().replace(/\s+/g, "_").slice(0, 40);
-        const v = line.slice(i + 1).trim().slice(0, 300);
-        if (k && v) details[k] = v;
-      }
-    }
-    if (r.ref) details.confirmation = r.ref.slice(0, 60);
-    return { category: r.category, title: r.title.trim(), description: r.description, details, quantity: Number(r.quantity) || 1, unit_cost: r.unit_cost ? Number(r.unit_cost) : null, unit_price: r.unit_price ? Number(r.unit_price) : null };
-  });
-}
+export { rowsFromImport, rowsToItems, type ImportRow } from "@/lib/ai/import-rows";
 
 const hl = (row: ImportRow, field: string) => row.uncertain.some((u) => u.includes(field)) && "border-amber-400 bg-amber-50/60 dark:border-amber-700 dark:bg-amber-950/30";
 
@@ -113,11 +55,11 @@ export function ImportResults({ result, files, rows, onRows, defaultMarkup, comp
           </span>
         </div>
       )}
-      <ul className="space-y-2">
+      <ul className="tq-stagger space-y-2">
         {rows.map((r, i) => {
           const C = CATEGORIES[r.category];
           return (
-            <li key={i} className={cn("rounded-lg border bg-card transition-opacity", !r.include && "opacity-55")}>
+            <li key={r.id} className={cn("rounded-lg border bg-card transition-opacity", !r.include && "opacity-55")}>
               <div className="flex items-start gap-2.5 p-3">
                 <input type="checkbox" checked={r.include} onChange={(e) => set(i, { include: e.target.checked })} className="mt-2 accent-[var(--primary)]" aria-label={`Include ${r.title}`} />
                 <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-md bg-muted text-muted-foreground"><C.icon className="size-4" /></span>

@@ -51,7 +51,7 @@ const en = {
   noteOptional: "Message to your agent (optional)",
   previewBanner: "Agent preview — your customer will not see this banner. Views from your account are not tracked.",
   poweredBy: "Powered by TripQuote",
-  meal: { RO: "Room only", BB: "Bed & breakfast", HB: "Half board", FB: "Full board", AI: "All inclusive" } as Record<string, string>,
+  meal: { RO: "Room only", BB: "Bed & breakfast", HB: "Half board", FB: "Full board", AI: "All-inclusive", UAI: "Ultra all-inclusive" } as Record<string, string>,
   detail: {
     airline: "Airline", flight_number: "Flight", route: "Route", departure: "Departure", arrival: "Arrival",
     cabin: "Cabin", baggage: "Baggage", room_type: "Room", meal_plan: "Meals", nights: "Nights",

@@ -25,7 +25,15 @@ export async function aiPost<T>(url: string, body: unknown, signal?: AbortSignal
   return data as T;
 }
 
-export async function aiUpload<T>(url: string, form: FormData, signal?: AbortSignal): Promise<T> {
+export interface UploadOptions {
+  /** Real upload progress, 0–1 (bytes sent by the browser). Reaches 1 when the server starts reading. */
+  onProgress?: (fraction: number) => void;
+  /** Same key on a retry = the server reuses the first answer instead of using another AI request. */
+  idempotencyKey?: string;
+}
+
+export async function aiUpload<T>(url: string, form: FormData, signal?: AbortSignal, opts: UploadOptions = {}): Promise<T> {
+  if (opts.onProgress || opts.idempotencyKey) return xhrUpload<T>(url, form, signal, opts);
   let res: Response;
   try {
     res = await fetch(url, { method: "POST", body: form, signal });
@@ -36,6 +44,34 @@ export async function aiUpload<T>(url: string, form: FormData, signal?: AbortSig
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new AiClientError(data.error || "The upload failed.", data.code, res.status);
   return data as T;
+}
+
+/** XMLHttpRequest version of aiUpload: fetch can't report upload progress. */
+function xhrUpload<T>(url: string, form: FormData, signal: AbortSignal | undefined, opts: UploadOptions): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    if (signal?.aborted) { reject(new AiClientError("Cancelled.", "aborted")); return; }
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", url);
+    if (opts.idempotencyKey) xhr.setRequestHeader("Idempotency-Key", opts.idempotencyKey);
+    if (opts.onProgress) {
+      const p = opts.onProgress;
+      xhr.upload.onprogress = (e) => { if (e.lengthComputable && e.total > 0) p(Math.min(1, e.loaded / e.total)); };
+      xhr.upload.onload = () => p(1);
+    }
+    const onAbort = () => xhr.abort();
+    signal?.addEventListener("abort", onAbort, { once: true });
+    const done = () => signal?.removeEventListener("abort", onAbort);
+    xhr.onabort = () => { done(); reject(new AiClientError("Cancelled.", "aborted")); };
+    xhr.onerror = () => { done(); reject(new AiClientError("Couldn't upload. Check your connection.", "network")); };
+    xhr.onload = () => {
+      done();
+      let data: { error?: string; code?: string } = {};
+      try { data = JSON.parse(xhr.responseText || "{}"); } catch { /* not JSON */ }
+      if (xhr.status < 200 || xhr.status >= 300) reject(new AiClientError(data.error || "The upload failed.", data.code, xhr.status));
+      else resolve(data as T);
+    };
+    xhr.send(form);
+  });
 }
 
 const ERR = /\n*\[\[error:([^\]]*)\]\]\s*$/;

@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import type { EmailOtpType } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { safeNextPath } from "@/lib/safe-redirect";
+import { welcomeCookie } from "@/lib/motion/welcome";
 
 /**
  * Handles links from Supabase Auth emails:
@@ -27,5 +28,8 @@ export async function GET(request: NextRequest) {
 
   if (!ok) return NextResponse.redirect(`${origin}/login?error=link`);
   const dest = type === "recovery" ? "/reset-password" : next;
-  return NextResponse.redirect(`${origin}${dest}`);
+  const res = NextResponse.redirect(`${origin}${dest}`);
+  // A confirmed sign-up or sign-in link gets the one-time welcome; password recovery doesn't.
+  if (type !== "recovery") res.cookies.set(welcomeCookie(type === "signup" ? "new" : "back"));
+  return res;
 }

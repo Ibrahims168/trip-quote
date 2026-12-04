@@ -5,18 +5,19 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import type { LucideIcon } from "lucide-react";
 import {
-  AlarmClock, ArrowRight, BellRing, CalendarClock, Check, CheckCircle2, Clock, Copy, CreditCard, Eye, FilePen, Inbox, Mail, MailQuestion, MessageCircle,
-  MessageSquareText, MoreHorizontal, PartyPopper, PlaneTakeoff, Send,
+  AlarmClock, ArrowRight, ClipboardCheck, BellRing, CalendarClock, Check, CheckCircle2, Clock, Copy, CreditCard, Eye, FilePen, Inbox, Mail, MailQuestion, MessageCircle,
+  MessageSquareText, MoreHorizontal, PartyPopper, PlaneTakeoff, Send, BellOff, XCircle,
 } from "lucide-react";
 import { Menu, type MenuEntry } from "@/components/ui/menu";
 import { addFollowUp, setFollowUpDone } from "@/app/dashboard/quotes/workspace-actions";
-import { setPaymentStatus } from "@/app/dashboard/quotes/booking-actions";
+import { setBooking, setPaymentStatus } from "@/app/dashboard/quotes/booking-actions";
 import { formatMoney } from "@/lib/currency";
 import { appUrl, cn, whatsappNumber } from "@/lib/utils";
-import type { ActionItem, ActionKind, Urgency } from "@/lib/dashboard/metrics";
+import { BUCKET_LABEL, actionBucket, type ActionBucket, type ActionItem, type ActionKind } from "@/lib/dashboard/metrics";
 import type { WidgetSize } from "@/lib/dashboard/layout";
 import { EmptyState, Pills, WidgetCard } from "./frame";
 import type { DashboardCan } from "./workspace";
+import { notifySuccess } from "@/components/motion/celebrate";
 
 const KIND: Record<ActionKind, { icon: LucideIcon; tone: string; label: string }> = {
   changes: { icon: MessageSquareText, tone: "bg-sky-50 text-sky-700 dark:bg-sky-950/50 dark:text-sky-300", label: "Change request" },
@@ -28,10 +29,11 @@ const KIND: Record<ActionKind, { icon: LucideIcon; tone: string; label: string }
   departure: { icon: PlaneTakeoff, tone: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300", label: "Departure" },
   incomplete: { icon: FilePen, tone: "bg-muted text-muted-foreground", label: "Incomplete" },
   unsent: { icon: Send, tone: "bg-muted text-muted-foreground", label: "Ready to send" },
+  missing_dates: { icon: CalendarClock, tone: "bg-muted text-muted-foreground", label: "Dates missing" },
+  unconfirmed: { icon: ClipboardCheck, tone: "bg-orange-50 text-orange-700 dark:bg-orange-950/50 dark:text-orange-300", label: "Confirm booking" },
   accepted: { icon: PartyPopper, tone: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300", label: "Accepted" },
 };
 
-const GROUP: Record<Urgency, string> = { now: "Needs you now", soon: "This week", later: "Later" };
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 const plusDays = (n: number) => iso(new Date(Date.now() + n * 86_400_000));
 
@@ -51,17 +53,23 @@ function message(a: ActionItem, agency: string) {
 }
 
 export function ActionCenter({ items, can, agencyName, onDismiss, size }: { items: ActionItem[]; can: DashboardCan; agencyName: string; onDismiss: (key: string, until: string, label?: string) => void; size: WidgetSize }) {
-  const [filter, setFilter] = useState<"all" | Urgency>("all");
+  const [filter, setFilter] = useState<"all" | ActionBucket>("all");
   const [expanded, setExpanded] = useState(false);
   const [gone, setGone] = useState<Set<string>>(new Set());
-  const live = useMemo(() => items.filter((i) => !gone.has(i.key)), [items, gone]);
-  const counts = { now: live.filter((i) => i.urgency === "now").length, soon: live.filter((i) => i.urgency === "soon").length, later: live.filter((i) => i.urgency === "later").length };
-  const list = filter === "all" ? live : live.filter((i) => i.urgency === filter);
+  const today = iso(new Date());
+  // Prioritised automatically: bucket first (urgent → later), then the item's own rank.
+  const live = useMemo(() => {
+    const order: Record<ActionBucket, number> = { urgent: 0, today: 1, week: 2, later: 3 };
+    return items.filter((i) => !gone.has(i.key)).map((i) => ({ ...i, bucket: actionBucket(i, today) })).sort((a, b) => order[a.bucket] - order[b.bucket] || a.rank - b.rank);
+  }, [items, gone, today]);
+  const counts: Record<ActionBucket, number> = { urgent: 0, today: 0, week: 0, later: 0 };
+  for (const i of live) counts[i.bucket]++;
+  const list = filter === "all" ? live : live.filter((i) => i.bucket === filter);
   const limit = expanded ? list.length : size === "full" ? 10 : 7;
   const shown = list.slice(0, limit);
   const hide = (key: string) => setGone((s) => new Set(s).add(key));
 
-  let lastGroup: Urgency | null = null;
+  let lastGroup: ActionBucket | null = null;
   return (
     <WidgetCard
       title="Action Center"
@@ -71,8 +79,9 @@ export function ActionCenter({ items, can, agencyName, onDismiss, size }: { item
       actions={
         <Pills label="Filter by urgency" value={filter} onChange={(v) => { setFilter(v); setExpanded(false); }} options={[
           { value: "all", label: "All", count: live.length },
-          { value: "now", label: "Now", count: counts.now },
-          { value: "soon", label: "This week", count: counts.soon },
+          { value: "urgent", label: "Urgent", count: counts.urgent },
+          { value: "today", label: "Today", count: counts.today },
+          { value: "week", label: "This week", count: counts.week },
           { value: "later", label: "Later", count: counts.later },
         ]} />
       }
@@ -90,14 +99,14 @@ export function ActionCenter({ items, can, agencyName, onDismiss, size }: { item
       ) : (
         <ul>
           {shown.map((a) => {
-            const header = filter === "all" && a.urgency !== lastGroup ? GROUP[a.urgency] : null;
-            lastGroup = a.urgency;
+            const header = filter === "all" && a.bucket !== lastGroup ? BUCKET_LABEL[a.bucket] : null;
+            lastGroup = a.bucket;
             return (
               <li key={a.key}>
                 {header && (
-                  <p className={cn("sticky top-0 z-[1] flex items-center gap-1.5 border-b bg-card/95 px-[var(--pad)] py-1.5 text-[10.5px] font-semibold uppercase tracking-wider backdrop-blur", a.urgency === "now" ? "text-rose-600 dark:text-rose-400" : "text-muted-foreground")}>
-                    {a.urgency === "now" && <span className="size-1.5 rounded-full bg-rose-500" aria-hidden />}
-                    {header} <span className="font-normal tabular-nums opacity-70">{counts[a.urgency]}</span>
+                  <p className={cn("sticky top-0 z-[1] flex items-center gap-1.5 border-b bg-card/95 px-[var(--pad)] py-1.5 text-[10.5px] font-semibold uppercase tracking-wider backdrop-blur", a.bucket === "urgent" ? "text-rose-600 dark:text-rose-400" : "text-muted-foreground")}>
+                    {a.bucket === "urgent" && <span className="size-1.5 rounded-full bg-rose-500" aria-hidden />}
+                    {header} <span className="font-normal tabular-nums opacity-70">{counts[a.bucket]}</span>
                   </p>
                 )}
                 <Row a={a} can={can} agencyName={agencyName} onResolved={() => hide(a.key)} onDismiss={onDismiss} />
@@ -128,7 +137,7 @@ function Row({ a, can, agencyName, onResolved, onDismiss }: { a: ActionItem; can
     const r = await fn();
     if (!r.ok) { toast.error(r.error ?? "Something went wrong."); return; }
     onResolved();
-    toast.success(done);
+    notifySuccess("task_completed", done);
     router.refresh();
   });
 
@@ -156,8 +165,14 @@ function Row({ a, can, agencyName, onResolved, onDismiss }: { a: ActionItem; can
     onDismiss(a.key, plusDays(90), "Marked as done");
   };
 
+  const markBooked = () => q && run(() => setBooking(q.id, { status: "confirmed" }), "Booking marked as confirmed");
+
   const menu: MenuEntry[] = [
-    { type: "label", label: "Remind me" },
+    { type: "label", label: "Snooze (hide until)" },
+    { label: "Tomorrow", icon: BellOff, onSelect: () => { onResolved(); onDismiss(a.key, plusDays(1), "Snoozed until tomorrow"); } },
+    { label: "Next week", icon: BellOff, onSelect: () => { onResolved(); onDismiss(a.key, plusDays(7), "Snoozed for a week"); } },
+    { type: "separator" },
+    { type: "label", label: "Remind me (creates a follow-up)" },
     { label: "Tomorrow", icon: AlarmClock, onSelect: () => remind(1, "tomorrow") },
     { label: "In 3 days", icon: AlarmClock, onSelect: () => remind(3, "in 3 days") },
     { label: "Next week", icon: CalendarClock, onSelect: () => remind(7, "next week") },
@@ -165,7 +180,9 @@ function Row({ a, can, agencyName, onResolved, onDismiss }: { a: ActionItem; can
     ...(q ? [{ label: "Edit quotation", icon: FilePen, onSelect: () => router.push(`/dashboard/quotes/${q.id}`) }] : []),
     ...(q && q.status !== "draft" ? [{ label: "Copy customer link", icon: Copy, onSelect: async () => { await navigator.clipboard.writeText(appUrl(`/q/${q.public_token}`)); toast.success("Customer link copied"); } }] : []),
     ...(canMessage && email && wa ? [{ label: "Send email instead", icon: Mail, onSelect: () => { window.location.href = `mailto:${email}?subject=${encodeURIComponent(q!.title)}&body=${encodeURIComponent(msg)}`; } }] : []),
-    { label: a.paymentId ? "Mark payment received" : "Mark as done", icon: Check, onSelect: complete },
+    ...(a.kind === "unconfirmed" && q ? [{ label: "Mark booking confirmed", icon: ClipboardCheck, onSelect: markBooked }] : []),
+    { label: a.paymentId ? "Mark payment received" : "Complete", icon: Check, onSelect: complete },
+    { label: "Dismiss", icon: XCircle, onSelect: () => { onResolved(); onDismiss(a.key, plusDays(180), "Dismissed"); } },
   ];
 
   return (
@@ -192,7 +209,11 @@ function Row({ a, can, agencyName, onResolved, onDismiss }: { a: ActionItem; can
             <Mail className="size-3.5" /><span className="hidden @lg:inline">Email</span>
           </a>
         )}
-        {(a.followUpId || a.paymentId) ? (
+        {a.kind === "unconfirmed" && q ? (
+          <button type="button" onClick={markBooked} disabled={pending} className="inline-flex h-7 items-center gap-1 rounded-md bg-foreground px-2.5 text-xs font-medium text-background transition-colors hover:bg-foreground/85 disabled:opacity-60" title="Mark this trip as booked with suppliers">
+            <ClipboardCheck className="size-3" /> Booked
+          </button>
+        ) : (a.followUpId || a.paymentId) ? (
           <button type="button" onClick={complete} disabled={pending} className="inline-flex h-7 items-center gap-1 rounded-md bg-foreground px-2.5 text-xs font-medium text-background transition-colors hover:bg-foreground/85 disabled:opacity-60">
             <Check className="size-3" /> {a.paymentId ? "Paid" : "Done"}
           </button>

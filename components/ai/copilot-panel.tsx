@@ -64,8 +64,8 @@ function actionsFor(page: CopilotPage, bridge: CopilotQuoteBridge | null): Quick
     { id: "write-policy", label: "Draft a cancellation policy", icon: ScrollText, needsAi: true },
   ];
   return [
-    { id: "go:/dashboard/ai", label: "Build a quotation from a request", icon: Sparkles, needsAi: true },
-    { id: "go:/dashboard/ai/import", label: "Import screenshots or PDFs", icon: ScanLine, needsAi: true },
+    { id: "go:/dashboard/home?tool=quote", label: "Build a quotation from a request", icon: Sparkles, needsAi: true },
+    { id: "go:/dashboard/home?tool=import", label: "Import screenshots or PDFs", icon: ScanLine, needsAi: true },
     { id: "chat:What can TripQuote AI help me with?", label: "What can you do?", icon: Lightbulb, needsAi: true },
   ];
 }

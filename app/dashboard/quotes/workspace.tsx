@@ -25,6 +25,7 @@ import { duplicateQuote } from "./actions";
 import { archiveQuotes, assignQuotes, deleteDraftQuotes, exportQuotesCsv, moveQuote, tagQuotes } from "./workspace-actions";
 import { QuoteDrawer } from "./quote-drawer";
 import { rememberRecent } from "@/lib/recent";
+import { notifySuccess } from "@/components/motion/celebrate";
 
 export interface WorkspaceRow {
   id: string; reference: string; title: string; destination: string; status: QuoteStatus; stage: Stage; currency: string; total: number; profit: number;
@@ -153,7 +154,8 @@ export function QuotesWorkspace({ rows: initialRows, total, filters, view, stats
     setRows((list) => list.map((x) => (x.id === r.id ? { ...x, stage: to, status: to === "accepted" || to === "rejected" ? to : x.status } : x)));
     const res = await moveQuote(r.id, to);
     if (!res.ok) { toast.error(res.error); setRows(initialRows); return; }
-    toast.success(to === "negotiation" ? "Moved to negotiation" : to === "sent" ? "Moved back to awaiting reply" : `Recorded as ${to === "accepted" ? "accepted" : "declined"} by you`);
+    if (to === "accepted") notifySuccess("quote_accepted", "Quotation accepted", { description: r.title || undefined });
+    else toast.success(to === "negotiation" ? "Moved to negotiation" : to === "sent" ? "Moved back to awaiting reply" : "Recorded as declined by you");
     refresh();
   };
   const remove = async (list: WorkspaceRow[]) => {
@@ -581,7 +583,7 @@ function Board({ rows, onOpen, onMove, menu, currency }: { rows: WorkspaceRow[];
   };
   return (
     <DndContext sensors={sensors} onDragStart={(e) => setDragging(rows.find((x) => x.id === e.active.id) ?? null)} onDragEnd={onEnd} onDragCancel={() => setDragging(null)}>
-      <div className="scroll-thin -mx-4 flex gap-3 overflow-x-auto px-4 pb-3 sm:-mx-8 sm:px-8" aria-label="Sales pipeline">
+      <div className="scroll-thin -mx-4 flex gap-3 overflow-x-auto px-4 pb-3 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8" aria-label="Sales pipeline">
         {STAGES.map((s) => {
           const list = byStage[s.key] ?? [];
           const main = list.filter((r) => r.currency === currency).reduce((a, r) => a + Number(r.total), 0);

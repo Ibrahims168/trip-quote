@@ -1,6 +1,6 @@
 /**
- * Tiny, safe Markdown renderer for help articles (headings, lists, bold,
- * italics, inline code, links, images). Produces React elements — no raw
+ * Tiny, safe Markdown renderer for help articles and AI replies (headings,
+ * lists, tables, bold, italics, inline code, links, images). Produces React elements — no raw
  * HTML is ever injected, so article content can't run scripts.
  */
 import type { ReactNode } from "react";
@@ -30,11 +30,34 @@ function inline(text: string, key: string): ReactNode[] {
   return out;
 }
 
+const TABLE_ROW = /^\s*\|.*\|\s*$/;
+const TABLE_SEP = /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/;
+const cells = (row: string) => row.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim());
+
 export function Markdown({ source }: { source: string }) {
   const lines = source.replace(/\r\n?/g, "\n").trim().split("\n");
   const blocks: ReactNode[] = [];
   let list: { ordered: boolean; items: string[] } | null = null;
   let para: string[] = [];
+  let table: string[] = [];
+  const flushTable = () => {
+    if (!table.length) return;
+    const rows = table; table = [];
+    const k = `t${blocks.length}`;
+    // A real table needs a header and a --- separator; otherwise keep the lines as text.
+    if (rows.length < 2 || !TABLE_SEP.test(rows[1]!)) { para.push(...rows.map((r) => r.trim())); return; }
+    const head = cells(rows[0]!);
+    const body = rows.slice(2).map(cells);
+    const align = cells(rows[1]!).map((c) => (c.endsWith(":") ? (c.startsWith(":") ? "center" : "end") : "start") as "start" | "center" | "end");
+    blocks.push(
+      <div key={k} className="my-3 overflow-x-auto rounded-lg border">
+        <table className="w-full border-collapse text-[0.92em]">
+          <thead className="bg-muted/50"><tr>{head.map((c, i) => <th key={i} style={{ textAlign: align[i] ?? "start" }} className="border-b px-3 py-2 font-semibold whitespace-nowrap">{inline(c, `${k}h${i}`)}</th>)}</tr></thead>
+          <tbody>{body.map((r, ri) => <tr key={ri} className="border-b last:border-b-0">{head.map((_, ci) => <td key={ci} style={{ textAlign: align[ci] ?? "start" }} className="px-3 py-1.5 tabular-nums">{inline(r[ci] ?? "", `${k}-${ri}-${ci}`)}</td>)}</tr>)}</tbody>
+        </table>
+      </div>,
+    );
+  };
   const flushPara = () => { if (para.length) { blocks.push(<p key={`p${blocks.length}`} className="my-3 leading-relaxed">{inline(para.join(" "), `p${blocks.length}`)}</p>); para = []; } };
   const flushList = () => {
     if (!list) return;
@@ -44,6 +67,8 @@ export function Markdown({ source }: { source: string }) {
   };
   for (const raw of lines) {
     const line = raw.trimEnd();
+    if (TABLE_ROW.test(line)) { flushPara(); flushList(); table.push(line); continue; }
+    flushTable();
     const h = /^(#{1,3})\s+(.*)$/.exec(line);
     const ol = /^\s*\d+\.\s+(.*)$/.exec(line);
     const ul = /^\s*[-*]\s+(.*)$/.exec(line);
@@ -63,7 +88,7 @@ export function Markdown({ source }: { source: string }) {
       para.push(line.trim());
     }
   }
-  flushPara(); flushList();
+  flushTable(); flushPara(); flushList();
   return <div className="text-[15px] text-foreground/90">{blocks}</div>;
 }
 

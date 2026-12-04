@@ -16,6 +16,7 @@ import { setExtensionEnabled } from "./actions";
 import { ExtIcon, PlanBadge, StatusPill, Switch } from "./parts";
 import { ExtensionDetails } from "./details";
 import { IntegrationCard, IntegrationRow, RecommendedCard, displayStatus } from "./integration-parts";
+import { notifySuccess } from "@/components/motion/celebrate";
 
 // Loaded on demand: tabs and drawers that aren't visible on first paint.
 const TabLoading = () => <div className="space-y-3">{[0, 1, 2].map((i) => <div key={i} className="h-24 animate-pulse rounded-xl bg-muted/60" />)}</div>;
@@ -116,7 +117,8 @@ export function Marketplace(p: MarketplaceProps) {
       toast.error(res.error);
       return;
     }
-    toast.success(enabled ? `${def.name} is on` : `${def.name} is off`, { description: enabled ? `Now available in ${def.surfaces.map((x) => SURFACES[x]).join(", ")}.` : "You can turn it back on any time. Your settings are kept." });
+    if (enabled) notifySuccess("extension_installed", `${def.name} is on`, { description: `Now available in ${def.surfaces.map((x) => SURFACES[x]).join(", ")}.` });
+    else toast.success(`${def.name} is off`, { description: "You can turn it back on any time. Your settings are kept." });
     router.refresh();
   }, [states, router]);
 
@@ -170,7 +172,7 @@ export function Marketplace(p: MarketplaceProps) {
       {/* Header */}
       <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-[12px] font-semibold tracking-[0.08em] text-primary uppercase">Marketplace</p>
+          <p className="text-[12px] font-semibold tracking-[0.08em] text-primary uppercase">Extensions</p>
           <h1 className="mt-1 text-2xl font-semibold tracking-tight sm:text-[28px]">Extensions &amp; integrations</h1>
           <p className="mt-1 max-w-2xl text-sm text-muted-foreground">Connect the tools your agency already uses, automate the follow-up work, and switch on TripQuote features where they help.</p>
         </div>
@@ -195,7 +197,7 @@ export function Marketplace(p: MarketplaceProps) {
       <TabBar tab={tab} onChange={setTab} counts={{ installed: installedInts.length + installedExts.length, automations: p.automations.length }} />
 
       {(tab === "discover" || tab === "installed") && (
-        <div className="sticky top-14 z-20 -mx-4 mb-6 border-b bg-background/85 px-4 py-3 backdrop-blur-md sm:-mx-8 sm:px-8 lg:top-0">
+        <div className="sticky top-14 z-20 -mx-4 mb-6 border-b bg-background/85 px-4 py-3 backdrop-blur-md sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8 lg:top-0">
           <label data-tour="mk-search" className="relative flex h-10 w-full items-center rounded-lg border bg-card transition-[border-color,box-shadow] focus-within:border-ring/60 focus-within:ring-[3px] focus-within:ring-ring/15">
             <Search className="ms-3 size-4 shrink-0 text-muted-foreground" />
             <input ref={searchRef} value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") { setQuery(""); e.currentTarget.blur(); } }}
@@ -220,7 +222,7 @@ export function Marketplace(p: MarketplaceProps) {
                 {recommended.length > 0 && (
                   <section aria-label="Recommended for travel agencies">
                     <SectionHead title="Recommended for travel agencies" hint="Picked for how agencies actually work." />
-                    <div className="scroll-thin -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2 sm:-mx-8 sm:px-8">
+                    <div className="scroll-thin -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
                       {recommended.map((d, i) => <RecommendedCard key={d.id} def={d} state={intById.get(d.id)!} index={i} onOpen={() => setOpenInt(d.id)} />)}
                     </div>
                   </section>
@@ -332,7 +334,7 @@ const TABS: { id: Tab; label: string; short: string; icon: typeof Compass }[] = 
 function TabBar({ tab, onChange, counts }: { tab: Tab; onChange: (t: Tab) => void; counts: { installed: number; automations: number } }) {
   const idx = TABS.findIndex((t) => t.id === tab);
   return (
-    <div data-tour="mk-tabs" role="tablist" aria-label="Marketplace sections" className="relative mb-6 grid h-11 w-full grid-cols-4 rounded-xl border bg-muted/60 p-1 md:w-[560px]"
+    <div data-tour="mk-tabs" role="tablist" aria-label="Extensions sections" className="relative mb-6 grid h-11 w-full grid-cols-4 rounded-xl border bg-muted/60 p-1 md:w-[560px]"
       onKeyDown={(e) => {
         if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
         const next = TABS[(idx + (e.key === "ArrowRight" ? 1 : TABS.length - 1)) % TABS.length]!;

@@ -1,7 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { calculateQuote } from "@/lib/pricing";
-import { analyticsSummary, type SummaryQuote } from "./analytics-summary";
+import { analyticsFacts } from "./analytics-context";
 import { firstName, minimizePii } from "./guard";
 import { outlineToText } from "./outline";
 import { reviewQuote, type QuoteOutline } from "./review-rules";
@@ -116,10 +116,14 @@ export async function buildPageContext(supabase: SupabaseClient, page: { kind: P
   }
 
   if (page.kind === "analytics" || page.kind === "overview" || page.kind === "quotes") {
-    const since = new Date(Date.now() - 365 * 86_400_000).toISOString();
-    const { data } = await supabase.from("quotes").select("status, currency, total, profit, destination, created_at, valid_until, view_count").gte("created_at", since).limit(5000);
-    const summary = analyticsSummary((data ?? []) as SummaryQuote[]);
-    return { label: page.kind === "analytics" ? "the Analytics page" : page.kind === "quotes" ? "the Quotations list" : "the Overview dashboard", text: `Business summary for the last 12 months (calculated by TripQuote):\n${JSON.stringify(summary, null, 1)}` };
+    // Shared analytics layer: FX-converted, consistent metric definitions, and profit already
+    // removed for users who may not see it (owners/admins with the Profit Manager only).
+    const label = page.kind === "analytics" ? "the Analytics page" : page.kind === "quotes" ? "the Quotations list" : "the Overview dashboard";
+    try {
+      return { label, text: await analyticsFacts() };
+    } catch {
+      return { label, text: "(Business figures could not be loaded right now — say so rather than guessing.)" };
+    }
   }
 
   if (page.kind === "library") {

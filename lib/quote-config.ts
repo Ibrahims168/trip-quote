@@ -1,14 +1,27 @@
 import type { LucideIcon } from "lucide-react";
 import { BedDouble, Car, Compass, Plane, ShieldCheck, Sparkles, Package } from "lucide-react";
+import { CABIN_CLASSES, ROOM_TYPES, VEHICLES } from "./service-details";
 
 export type ItemCategory = "flight" | "hotel" | "transfer" | "activity" | "insurance" | "service" | "other";
 export type QuoteStatus = "draft" | "sent" | "viewed" | "accepted" | "rejected" | "expired";
+
+/**
+ * How a detail is edited. Values are always stored as readable text; picker
+ * kinds also keep machine values in "_" keys (see lib/service-details.ts).
+ */
+export type DetailKind = "text" | "select" | "choice" | "datetime" | "date" | "check_in" | "check_out" | "nights" | "stars" | "baggage";
 
 export interface DetailField {
   key: string;
   label: string;
   placeholder?: string;
+  kind?: DetailKind;
+  /** select: fixed codes. */
   options?: { value: string; label: string }[];
+  /** choice: suggested values plus “Custom…”. */
+  choices?: readonly string[];
+  /** Wider field in the details grid. */
+  wide?: boolean;
 }
 
 export const MEAL_PLANS = [
@@ -16,7 +29,8 @@ export const MEAL_PLANS = [
   { value: "BB", label: "Bed & breakfast" },
   { value: "HB", label: "Half board" },
   { value: "FB", label: "Full board" },
-  { value: "AI", label: "All inclusive" },
+  { value: "AI", label: "All-inclusive" },
+  { value: "UAI", label: "Ultra all-inclusive" },
 ];
 
 export const CATEGORIES: Record<ItemCategory, { label: string; plural: string; icon: LucideIcon; fields: DetailField[] }> = {
@@ -26,21 +40,21 @@ export const CATEGORIES: Record<ItemCategory, { label: string; plural: string; i
       { key: "airline", label: "Airline", placeholder: "Emirates" },
       { key: "flight_number", label: "Flight no.", placeholder: "EK18 / EK17" },
       { key: "route", label: "Route", placeholder: "LHR → DXB" },
-      { key: "departure", label: "Departure", placeholder: "12 Mar, 09:40" },
-      { key: "arrival", label: "Arrival", placeholder: "12 Mar, 19:55" },
-      { key: "cabin", label: "Cabin", placeholder: "Economy" },
-      { key: "baggage", label: "Baggage", placeholder: "23kg checked + 7kg cabin" },
+      { key: "cabin", label: "Cabin class", kind: "choice", choices: CABIN_CLASSES },
+      { key: "departure", label: "Departure", kind: "datetime", wide: true },
+      { key: "arrival", label: "Arrival", kind: "datetime", wide: true },
+      { key: "baggage", label: "Baggage", kind: "baggage", wide: true },
     ],
   },
   hotel: {
     label: "Hotel", plural: "Hotels", icon: BedDouble,
     fields: [
-      { key: "room_type", label: "Room type", placeholder: "Deluxe Sea View" },
-      { key: "meal_plan", label: "Meal plan", options: MEAL_PLANS },
-      { key: "nights", label: "Nights", placeholder: "5" },
-      { key: "check_in", label: "Check-in", placeholder: "12 Mar" },
-      { key: "check_out", label: "Check-out", placeholder: "17 Mar" },
-      { key: "stars", label: "Stars", placeholder: "5" },
+      { key: "check_in", label: "Check-in", kind: "check_in" },
+      { key: "check_out", label: "Check-out", kind: "check_out" },
+      { key: "nights", label: "Nights", kind: "nights" },
+      { key: "stars", label: "Hotel stars", kind: "stars" },
+      { key: "room_type", label: "Room type", kind: "choice", choices: ROOM_TYPES },
+      { key: "meal_plan", label: "Meal plan", kind: "select", options: MEAL_PLANS },
     ],
   },
   transfer: {
@@ -48,13 +62,14 @@ export const CATEGORIES: Record<ItemCategory, { label: string; plural: string; i
     fields: [
       { key: "pickup", label: "Pick-up", placeholder: "Airport" },
       { key: "dropoff", label: "Drop-off", placeholder: "Hotel" },
-      { key: "vehicle", label: "Vehicle", placeholder: "Private sedan" },
+      { key: "date", label: "Pick-up time", kind: "datetime", wide: true },
+      { key: "vehicle", label: "Vehicle", kind: "choice", choices: VEHICLES },
     ],
   },
   activity: {
     label: "Activity", plural: "Activities & excursions", icon: Compass,
     fields: [
-      { key: "date", label: "Date", placeholder: "Day 3" },
+      { key: "date", label: "Date & time", kind: "datetime", wide: true },
       { key: "duration", label: "Duration", placeholder: "4 hours" },
     ],
   },

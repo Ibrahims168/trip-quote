@@ -4,16 +4,19 @@
  */
 import { isRangeKey, type RangeKey } from "./metrics";
 
-export type WidgetId = "setup" | "quick" | "kpis" | "actions" | "briefing" | "pipeline" | "chart" | "recent" | "schedule" | "activity";
+export type WidgetId = "setup" | "quick" | "kpis" | "health" | "actions" | "briefing" | "pipeline" | "opportunities" | "radar" | "chart" | "recent" | "schedule" | "activity";
 export type WidgetSize = "narrow" | "half" | "wide" | "full";
 
 export const WIDGETS: Record<WidgetId, { title: string; description: string; sizes: WidgetSize[] }> = {
   setup: { title: "Getting started", description: "Setup checklist — disappears when done", sizes: ["full"] },
   quick: { title: "Quick actions", description: "Shortcuts you use every day", sizes: ["full"] },
   kpis: { title: "Business overview", description: "Revenue, conversion and pipeline KPIs", sizes: ["full"] },
-  actions: { title: "Action Center", description: "Everything that needs you, by urgency", sizes: ["wide", "half", "full"] },
-  briefing: { title: "Daily briefing", description: "Insights from your own data", sizes: ["narrow", "half", "wide"] },
-  pipeline: { title: "Sales pipeline", description: "Stages, values and conversion", sizes: ["narrow", "half", "wide", "full"] },
+  health: { title: "Agency health", description: "Transparent 0–100 score and how to improve it", sizes: ["narrow", "half", "wide"] },
+  actions: { title: "Smart Action Center", description: "Prioritised tasks: urgent, today, this week, later", sizes: ["wide", "half", "full"] },
+  briefing: { title: "Daily briefing", description: "Urgent issues, changes and opportunities — with reasons", sizes: ["narrow", "half", "wide"] },
+  pipeline: { title: "Live pipeline", description: "Quotations by stage — click a stage to drill in", sizes: ["narrow", "half", "wide", "full"] },
+  opportunities: { title: "Opportunity center", description: "Viewed-no-reply, returning customers, recoverable offers", sizes: ["wide", "half", "full"] },
+  radar: { title: "Operations radar", description: "Departures, check-ins, confirmations, payments", sizes: ["narrow", "half", "wide"] },
   chart: { title: "Weekly activity", description: "Created vs. won per week", sizes: ["wide", "half", "full"] },
   recent: { title: "Recent quotations", description: "Search, sort and act inline", sizes: ["wide", "half", "full"] },
   schedule: { title: "Upcoming schedule", description: "Departures, follow-ups, payments, expiries", sizes: ["narrow", "half", "wide"] },
@@ -27,7 +30,8 @@ export type QuickActionId = "new" | "paste" | "ai" | "package" | "customer" | "c
 export const QUICK_ACTION_IDS: QuickActionId[] = ["new", "paste", "ai", "package", "customer", "compare", "import"];
 
 export interface DashboardPrefs {
-  v: 1;
+  /** 2 = includes the Command Center widgets (health, opportunities, radar). */
+  v: 2;
   layout: LayoutEntry[];
   hidden: WidgetId[];
   density: "comfortable" | "compact";
@@ -43,19 +47,19 @@ const L = (...e: [WidgetId, WidgetSize][]): LayoutEntry[] => e.map(([id, size]) 
 
 export const PRESETS: Record<PresetId, { label: string; description: string; layout: LayoutEntry[] }> = {
   sales: {
-    label: "Sales overview",
-    description: "KPIs, action center, pipeline and recent quotations",
-    layout: L(["setup", "full"], ["quick", "full"], ["kpis", "full"], ["actions", "wide"], ["briefing", "narrow"], ["recent", "wide"], ["schedule", "narrow"], ["chart", "wide"], ["pipeline", "narrow"]),
+    label: "Business command center",
+    description: "Health, actions, briefing, pipeline and opportunities",
+    layout: L(["setup", "full"], ["quick", "full"], ["kpis", "full"], ["actions", "wide"], ["health", "narrow"], ["pipeline", "wide"], ["briefing", "narrow"], ["opportunities", "wide"], ["radar", "narrow"], ["recent", "full"]),
   },
   operations: {
     label: "Daily operations",
-    description: "Today's tasks, schedule and activity first",
-    layout: L(["setup", "full"], ["quick", "full"], ["actions", "wide"], ["schedule", "narrow"], ["recent", "wide"], ["activity", "narrow"], ["briefing", "half"], ["pipeline", "half"]),
+    description: "Today's tasks, radar and activity first",
+    layout: L(["setup", "full"], ["quick", "full"], ["actions", "wide"], ["radar", "narrow"], ["recent", "wide"], ["activity", "narrow"], ["opportunities", "wide"], ["briefing", "narrow"], ["pipeline", "full"]),
   },
   finance: {
     label: "Finance overview",
-    description: "Revenue, profit, pipeline value and payments",
-    layout: L(["kpis", "full"], ["chart", "wide"], ["pipeline", "narrow"], ["recent", "wide"], ["schedule", "narrow"], ["briefing", "half"], ["actions", "half"]),
+    description: "Revenue, profit, health, pipeline value and payments",
+    layout: L(["kpis", "full"], ["chart", "wide"], ["health", "narrow"], ["pipeline", "wide"], ["radar", "narrow"], ["briefing", "half"], ["actions", "half"]),
   },
   minimal: {
     label: "Minimal workspace",
@@ -69,7 +73,7 @@ export const DEFAULT_QUICK: DashboardPrefs["quick"] = { order: [...QUICK_ACTION_
 export function presetPrefs(id: PresetId, base?: Partial<DashboardPrefs>): DashboardPrefs {
   const layout = PRESETS[id].layout.map((e) => ({ ...e }));
   return {
-    v: 1,
+    v: 2,
     layout,
     hidden: WIDGET_IDS.filter((w) => !layout.some((e) => e.id === w)),
     density: base?.density ?? "comfortable",
@@ -101,6 +105,18 @@ export function normalizePrefs(raw: unknown, today = new Date().toISOString().sl
     }
   }
   if (!layout.length) return presetPrefs("sales", { density: r.density === "compact" ? "compact" : "comfortable", range: isRangeKey(r.range) ? r.range : "30d" });
+  // v1 layouts predate the Command Center: add its widgets once, next to the Action Center.
+  if (r.v !== 2) {
+    const add = (id: WidgetId, size: WidgetSize, after?: WidgetId) => {
+      if (seen.has(id)) return;
+      seen.add(id);
+      const i = after ? layout.findIndex((e) => e.id === after) : -1;
+      if (i >= 0) layout.splice(i + 1, 0, { id, size }); else layout.push({ id, size });
+    };
+    add("health", "narrow", "actions");
+    add("opportunities", "wide");
+    add("radar", "narrow");
+  }
   // Widgets added in later releases start hidden rather than disrupting a saved layout.
   const hidden = WIDGET_IDS.filter((w) => !seen.has(w));
 
@@ -119,7 +135,7 @@ export function normalizePrefs(raw: unknown, today = new Date().toISOString().sl
   }
 
   const preset = typeof r.preset === "string" && (r.preset in PRESETS || r.preset === "custom") ? (r.preset as PresetId | "custom") : "custom";
-  return { v: 1, layout, hidden, density: r.density === "compact" ? "compact" : "comfortable", range: isRangeKey(r.range) ? r.range : "30d", preset, quick, dismissed };
+  return { v: 2, layout, hidden, density: r.density === "compact" ? "compact" : "comfortable", range: isRangeKey(r.range) ? r.range : "30d", preset, quick, dismissed };
 }
 
 export const DASHBOARD_PREFS_KEY = "tq-dashboard-prefs";

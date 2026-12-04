@@ -91,21 +91,38 @@ export async function testAiConnection(): Promise<Result<{ provider: string; mod
 // ── Conversation history (private to the signed-in user via RLS) ──
 export interface ConversationLite { id: string; title: string; updated_at: string; context: { kind?: string; label?: string } }
 
-export async function listConversations(): Promise<Result<{ items: ConversationLite[] }>> {
+export async function listConversations(query = "", limit = 30): Promise<Result<{ items: ConversationLite[] }>> {
   const ctx = await getAgencyContext();
   if (!ctx) return { ok: false, error: "Signed out." };
   const supabase = await createClient();
-  const { data, error } = await supabase.from("ai_conversations").select("id, title, updated_at, context").eq("user_id", ctx.userId).order("updated_at", { ascending: false }).limit(30);
+  let q = supabase.from("ai_conversations").select("id, title, updated_at, context").eq("user_id", ctx.userId).eq("agency_id", ctx.agency.id);
+  const term = query.replace(/[%,()*\\:]/g, " ").replace(/\s+/g, " ").trim().slice(0, 80);
+  if (term.length >= 2) q = q.ilike("title", `%${term}%`);
+  const { data, error } = await q.order("updated_at", { ascending: false }).limit(Math.max(1, Math.min(100, limit)));
   if (error) return missingAiTable(error.message) ? { ok: true, items: [] } : { ok: false, error: "Couldn't load conversations." };
   return { ok: true, items: (data ?? []) as ConversationLite[] };
 }
 
-export async function getConversation(id: string): Promise<Result<{ messages: { role: "user" | "assistant"; content: string }[] }>> {
+export interface SavedMessage { role: "user" | "assistant"; content: string; meta?: Record<string, unknown> }
+
+export async function getConversation(id: string): Promise<Result<{ title: string; messages: SavedMessage[] }>> {
   if (!z.guid().safeParse(id).success) return { ok: false, error: "Not found." };
   const supabase = await createClient();
-  const { data, error } = await supabase.from("ai_messages").select("role, content").eq("conversation_id", id).order("created_at").limit(200);
-  if (error) return { ok: false, error: "Couldn't load the conversation." };
-  return { ok: true, messages: (data ?? []) as { role: "user" | "assistant"; content: string }[] };
+  const [conv, msgs] = await Promise.all([
+    supabase.from("ai_conversations").select("title").eq("id", id).maybeSingle(),
+    supabase.from("ai_messages").select("role, content, meta").eq("conversation_id", id).order("created_at").limit(200),
+  ]);
+  if (msgs.error || !conv.data) return { ok: false, error: "Couldn't load the conversation." };
+  return { ok: true, title: String(conv.data.title ?? ""), messages: (msgs.data ?? []) as SavedMessage[] };
+}
+
+export async function renameConversation(id: string, title: string): Promise<Result> {
+  if (!z.guid().safeParse(id).success) return { ok: false, error: "Not found." };
+  const clean = title.replace(/\s+/g, " ").trim().slice(0, 120);
+  if (!clean) return { ok: false, error: "Give the conversation a name." };
+  const supabase = await createClient();
+  const { error } = await supabase.from("ai_conversations").update({ title: clean }).eq("id", id);
+  return error ? { ok: false, error: "Couldn't rename the conversation." } : { ok: true };
 }
 
 export async function deleteConversation(id: string): Promise<Result> {

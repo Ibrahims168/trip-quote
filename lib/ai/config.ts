@@ -44,12 +44,16 @@ export const platformProvider = () => {
 };
 
 /** Reads the workspace's AI settings with the service role (the table is closed to browser roles). */
-export async function loadAiSettings(agencyId: string): Promise<{ row: AiSettingsRow | null; ready: boolean }> {
-  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return { row: null, ready: false };
+/** Why the AI tables can't be read: the server key is missing, the migration isn't applied, or another error. */
+export type AiNotReady = "service_key" | "migration" | "error";
+
+export async function loadAiSettings(agencyId: string): Promise<{ row: AiSettingsRow | null; ready: boolean; notReady?: AiNotReady }> {
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return { row: null, ready: false, notReady: "service_key" };
   const { data, error } = await createAdminClient().from("ai_settings").select("*").eq("agency_id", agencyId).maybeSingle();
   if (error) {
-    if (!missingAiTable(error.message)) log.error("ai.settings_load_failed", { code: error.code });
-    return { row: null, ready: false };
+    const missing = missingAiTable(error.message);
+    if (!missing) log.error("ai.settings_load_failed", { code: error.code });
+    return { row: null, ready: false, notReady: missing ? "migration" : "error" };
   }
   return { row: (data as AiSettingsRow | null) ?? null, ready: true };
 }
@@ -58,21 +62,22 @@ export interface ResolvedAi {
   conn: AiConnection | null;
   source: "workspace" | "platform" | null;
   settings: AiSettingsRow | null;
-  /** False until the AI migration has been applied. */
+  /** False when the AI tables can't be read (see notReady). */
   ready: boolean;
+  notReady?: AiNotReady;
   /** The workspace key exists but can't be decrypted (server encryption key changed). */
   keyBroken: boolean;
 }
 
 export async function resolveAi(agencyId: string): Promise<ResolvedAi> {
-  const { row, ready } = await loadAiSettings(agencyId);
+  const { row, ready, notReady } = await loadAiSettings(agencyId);
   if (row?.api_key_ciphertext) {
     const key = decryptSecret(row.api_key_ciphertext);
-    if (key) return { conn: { provider: row.provider, model: row.model || PROVIDERS[row.provider].defaultModel, apiKey: key }, source: "workspace", settings: row, ready, keyBroken: false };
+    if (key) return { conn: { provider: row.provider, model: row.model || PROVIDERS[row.provider].defaultModel, apiKey: key }, source: "workspace", settings: row, ready, notReady, keyBroken: false };
     log.error("ai.workspace_key_undecryptable", { agencyId });
     const p = platformConnection();
-    return { conn: p, source: p ? "platform" : null, settings: row, ready, keyBroken: true };
+    return { conn: p, source: p ? "platform" : null, settings: row, ready, notReady, keyBroken: true };
   }
   const p = platformConnection();
-  return { conn: p, source: p ? "platform" : null, settings: row, ready, keyBroken: false };
+  return { conn: p, source: p ? "platform" : null, settings: row, ready, notReady, keyBroken: false };
 }

@@ -1,23 +1,13 @@
-import type { Metadata } from "next";
-import { requireAgency } from "@/lib/auth";
-import { createClient } from "@/lib/supabase/server";
-import { PageHeader } from "@/components/app/bits";
-import { getAiStatus } from "@/lib/ai/status";
-import { AiHub } from "@/components/ai/hub";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = { title: "AI Copilot" };
+/**
+ * The AI Copilot now lives on Home — one AI-first workspace. Old links keep
+ * working: /dashboard/ai?tool=itinerary opens Home with that tool selected.
+ */
+const TOOLS: Record<string, string> = { builder: "quote", quote: "quote", itinerary: "itinerary", writing: "write", write: "write", ask: "ask", import: "import", analytics: "analytics" };
 
-export default async function AiPage() {
-  const ctx = await requireAgency();
-  const supabase = await createClient();
-  const [status, { data: quotes }] = await Promise.all([
-    getAiStatus(),
-    supabase.from("quotes").select("id, title").is("archived_at", null).order("updated_at", { ascending: false }).limit(30),
-  ]);
-  return (
-    <div className="space-y-6">
-      <PageHeader title="AI Copilot" description="Turn requests into quotation drafts, design itineraries and write customer messages — you review everything before it's saved or sent." />
-      <AiHub status={status!} currency={ctx.agency.default_currency} quotes={(quotes ?? []).map((q) => ({ id: q.id as string, title: q.title as string }))} />
-    </div>
-  );
+export default async function AiPage({ searchParams }: { searchParams: Promise<{ tool?: string; tab?: string }> }) {
+  const sp = await searchParams;
+  const tool = TOOLS[sp.tool ?? sp.tab ?? ""];
+  redirect(tool ? `/dashboard/home?tool=${tool}` : "/dashboard/home");
 }

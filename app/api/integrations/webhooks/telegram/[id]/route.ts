@@ -81,7 +81,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
 
   if (cmd === "/link") {
     const expected = String(conn.config.link_code ?? "");
-    if (!expected || arg.toUpperCase() !== expected) { await reply(msg.chat.id, "That link code isn't valid. Copy the current code from TripQuote → Marketplace → Telegram."); return ok(); }
+    if (!expected || arg.toUpperCase() !== expected) { await reply(msg.chat.id, "That link code isn't valid. Copy the current code from TripQuote → Extensions → Telegram."); return ok(); }
     if (chats.length >= 10) { await reply(msg.chat.id, "This bot is already linked to 10 chats. Unlink one in TripQuote first."); return ok(); }
     const title = msg.chat.title ?? msg.chat.username ?? msg.chat.first_name ?? "Chat";
     if (!chats.some((c) => c.id === String(msg.chat.id))) chats.push({ id: String(msg.chat.id), title: title.slice(0, 80), linked_at: new Date().toISOString() });

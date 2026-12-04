@@ -19,6 +19,7 @@ const friendly = (msg?: string) => (msg && /archived_at|in_negotiation|assigned_
 function refresh() {
   revalidatePath("/dashboard/quotes");
   revalidatePath("/dashboard");
+  revalidatePath("/dashboard/tasks");
 }
 
 // ── Detail drawer ───────────────────────────────────────────────────

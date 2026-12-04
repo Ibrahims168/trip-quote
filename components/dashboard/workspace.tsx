@@ -23,6 +23,9 @@ import { RecentQuotes } from "./recent";
 import { Schedule } from "./schedule";
 import { ActivityChart } from "./chart";
 import { WidgetCard } from "./frame";
+import { HealthWidget, OpportunityWidget, RadarWidget } from "./command-center";
+import type { HealthScore } from "@/lib/analytics/health";
+import type { Opportunity, RadarEvent } from "@/lib/analytics/operations";
 
 export interface RecentRow {
   id: string;
@@ -60,6 +63,9 @@ export interface DashboardProps {
   checklist: { done: boolean; label: string; href: string }[];
   can: DashboardCan;
   activity: React.ReactNode;
+  health: HealthScore;
+  radar: RadarEvent[];
+  opportunities: Opportunity[];
 }
 
 const SPAN: Record<WidgetSize, string> = {
@@ -143,6 +149,9 @@ export function DashboardWorkspace(props: DashboardProps) {
       case "quick": return <QuickActions prefs={prefs.quick} onChange={(quick) => update((p) => ({ ...p, quick }))} can={props.can} />;
       case "kpis": return <KpiGrid kpis={props.kpis} currency={props.currency} fxDate={props.fx.date} buckets={props.range.buckets} rangeLabel={props.range.label} pending={rangePending} />;
       case "actions": return <ActionCenter items={actions} can={props.can} agencyName={props.user.agencyName} onDismiss={dismiss} size={size} />;
+      case "health": return <HealthWidget health={props.health} />;
+      case "radar": return <RadarWidget events={props.radar} />;
+      case "opportunities": return <OpportunityWidget items={props.opportunities} currency={props.currency} can={props.can} />;
       case "briefing": return <Briefing insights={props.briefing} can={props.can} rangeLabel={props.range.label} />;
       case "pipeline": return <Pipeline data={props.pipeline} currency={props.currency} fxDate={props.fx.date} rangeLabel={props.range.label} />;
       case "chart": return <ActivityChart series12={props.chart.series12} series26={props.chart.series26} currency={props.currency} />;
@@ -216,6 +225,7 @@ function SortableWidget({ id, size, customizing, onResize, onHide, children }: {
   return (
     <div
       ref={setNodeRef}
+      id={id}
       style={{ transform: CSS.Translate.toString(transform), transition }}
       className={cn("relative min-w-0", SPAN[size], isDragging && "z-20", customizing && "animate-[tip-in_160ms_ease-out]")}
     >

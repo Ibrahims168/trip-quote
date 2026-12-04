@@ -227,6 +227,9 @@ export function buildQuickQuote(i: QuickInput): GeneratedQuote {
   if (i.start_date && end) {
     hotelDetails.check_in = shortDate(i.start_date);
     hotelDetails.check_out = shortDate(end);
+    // Machine dates let the editor's calendar pickers open on this stay (never shown to customers).
+    hotelDetails._in = i.start_date;
+    hotelDetails._out = end;
   }
   items.push({ category: "hotel", title: hotelTitle, description: "", details: hotelDetails, quantity: 1, unit_cost: 0, unit_price: 0 });
 

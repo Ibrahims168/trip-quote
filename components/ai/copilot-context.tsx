@@ -71,7 +71,9 @@ export function CopilotProvider({ children }: { children: React.ReactNode }) {
     setOpenState(v);
     try { window.sessionStorage.setItem(OPEN_KEY, v ? "1" : "0"); } catch { /* ignore */ }
   }, []);
-  const toggle = useCallback(() => setOpen(!open), [open, setOpen]);
+  // On Home the AI workspace *is* the assistant: focus its composer rather than opening a second chat.
+  const onHome = path === "/dashboard/home";
+  const toggle = useCallback(() => { if (onHome) { window.dispatchEvent(new Event("tq:focus-composer")); return; } setOpen(!open); }, [open, setOpen, onHome]);
   const launch = useCallback((id: string) => { setPending(id); setOpen(true); }, [setOpen]);
 
   // Restore across reloads in the same tab; reflect state for layout CSS.
@@ -86,11 +88,13 @@ export function CopilotProvider({ children }: { children: React.ReactNode }) {
   // Ctrl/⌘ + J toggles the Copilot
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "j") { e.preventDefault(); setOpen(!open); }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "j") { e.preventDefault(); toggle(); }
     };
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
-  }, [open, setOpen]);
+  }, [toggle]);
+  // Leaving a page for Home closes the side panel (Home has its own conversation view).
+  useEffect(() => { if (onHome) setOpenState(false); }, [onHome]);
 
   const registerBridge = useCallback((b: CopilotQuoteBridge | null) => setBridge(b), []);
 

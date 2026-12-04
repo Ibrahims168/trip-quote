@@ -31,10 +31,14 @@
   "include": [
     "**/*.ts",
     "**/*.tsx",
+    ".next-3001/types/**/*.ts",
+    ".next-audit/types/**/*.ts",
+    ".next-qa-an/types/**/*.ts",
+    ".next-qa/types/**/*.ts",
     ".next-test/types/**/*.ts",
     ".next/types/**/*.ts",
     "next-env.d.ts",
-    ".next-qa/types/**/*.ts"
+    ".next-qa-si/types/**/*.ts"
   ],
   "exclude": [
     "node_modules",

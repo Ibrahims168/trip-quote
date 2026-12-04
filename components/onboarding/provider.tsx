@@ -81,6 +81,9 @@ export function OnboardingProvider({ boot, userId, agency, firstName, children }
 
   const persist = useCallback((next: OnboardingState, immediate = false) => {
     try { window.localStorage.setItem(key, JSON.stringify(next)); } catch { /* private mode */ }
+    // Without the onboarding table (migration not applied) progress lives on this device only —
+    // don't send a server request that's bound to fail (it would also hold up navigation).
+    if (!boot.synced) return;
     clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(async () => {
       const res = await saveOnboarding(stateRef.current).catch(() => null);
@@ -94,7 +97,7 @@ export function OnboardingProvider({ boot, userId, agency, firstName, children }
         });
       } else setSynced(false);
     }, immediate ? 0 : 700);
-  }, [key]);
+  }, [key, boot.synced]);
   useEffect(() => () => clearTimeout(saveTimer.current), []);
 
   const update = useCallback((fn: (s: OnboardingState) => OnboardingState) => {

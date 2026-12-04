@@ -91,6 +91,9 @@ export default async function HomePage() {
       agenda={agenda}
       today={tz && hour !== null ? today : null}
       checklist={checklist}
+      currency={ctx.agency.default_currency}
+      defaultMarkup={Number(ctx.agency.default_markup ?? 15)}
+      quotes={quotes.slice(0, 30).map((q) => ({ id: q.id, title: q.title || q.reference }))}
       ai={{
         available: Boolean(ai?.available),
         reason: ai?.reason ?? null,

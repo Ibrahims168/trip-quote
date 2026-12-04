@@ -19,11 +19,11 @@ function defs(can: DashboardCan): Record<QuickActionId, ActionDef> {
   return {
     new: { label: "New quotation", hint: "Quick create in a few clicks", icon: Plus, href: "/dashboard/quotes/new", key: "N" },
     paste: { label: "Smart Paste", hint: "From a supplier message", icon: ClipboardPaste, href: "/dashboard/quotes/new?paste=1", key: "P" },
-    ai: { label: "Create with AI", hint: can.ai ? "From a customer request" : "Business plan", icon: Wand2, href: can.ai ? "/dashboard/ai" : "/dashboard/billing", key: "A" },
+    ai: { label: "Create with AI", hint: can.ai ? "From a customer request" : "Business plan", icon: Wand2, href: can.ai ? "/dashboard/home?tool=quote" : "/dashboard/billing", key: "A" },
     package: { label: "From package", hint: "Reuse a saved package from your library", icon: Package, href: "/dashboard/library", key: "B" },
     customer: { label: "Add customer", hint: "Save contact details", icon: UserPlus, href: "/dashboard/customers?new=1", key: "U" },
     compare: { label: "Compare quotations", hint: "Side by side, up to 3", icon: Columns2, href: "/dashboard/quotes/compare", key: "M" },
-    import: { label: "Import supplier offer", hint: "Screenshot, PDF or text", icon: FileUp, href: "/dashboard/ai/import", key: "I" },
+    import: { label: "Import supplier offer", hint: "Screenshot, PDF or text", icon: FileUp, href: "/dashboard/home?tool=import", key: "I" },
   };
 }
 

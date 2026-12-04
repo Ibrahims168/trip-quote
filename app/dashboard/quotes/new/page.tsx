@@ -34,12 +34,24 @@ export default async function NewQuotePage({ searchParams }: { searchParams: Pro
       />
     );
   }
-  const { data: customers } = await supabase.from("customers").select("id, full_name, email, phone").order("full_name").limit(1000);
+  // Every lookup this page might need starts at once (each is a network round trip).
+  const advanced = sp.mode === "advanced";
+  const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString();
+  const customersP = supabase.from("customers").select("id, full_name, email, phone").order("full_name").limit(1000);
+  const countP = ctx.plan.quoteLimit !== null ? supabase.from("quotes").select("id", { count: "exact", head: true }).gte("created_at", monthStart) : null;
+  const quickP = !advanced ? Promise.all([
+    supabase.from("quotes").select("destination").neq("destination", "").order("created_at", { ascending: false }).limit(200),
+    supabase.from("library_items").select("title, data").eq("kind", "destination").limit(200),
+  ]) : null;
+  const packageP = advanced && sp.package && /^[0-9a-f-]{36}$/i.test(sp.package)
+    ? supabase.from("library_items").select("id, kind, title, summary, data, favorite, use_count, last_used_at, updated_at").eq("id", sp.package).eq("kind", "package").maybeSingle()
+    : null;
+  const extP = advanced ? getExtensions() : null;
+  const [{ data: customers }, limit] = await Promise.all([customersP, countP]);
 
   // Free plan monthly limit (also enforced by a database trigger)
   if (ctx.plan.quoteLimit !== null) {
-    const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString();
-    const { count } = await supabase.from("quotes").select("id", { count: "exact", head: true }).gte("created_at", monthStart);
+    const count = limit?.count;
     if ((count ?? 0) >= ctx.plan.quoteLimit) {
       return (
         <div className="mx-auto max-w-2xl py-10">
@@ -55,10 +67,7 @@ export default async function NewQuotePage({ searchParams }: { searchParams: Pro
   const customerId = sp.customer && customers?.some((c) => c.id === sp.customer) ? sp.customer : null;
 
   if (sp.mode !== "advanced") {
-    const [{ data: pastQuotes }, { data: libDest }] = await Promise.all([
-      supabase.from("quotes").select("destination").neq("destination", "").order("created_at", { ascending: false }).limit(200),
-      supabase.from("library_items").select("title, data").eq("kind", "destination").limit(200),
-    ]);
+    const [{ data: pastQuotes }, { data: libDest }] = await quickP!;
     const destinations = [...new Set([
       ...(libDest ?? []).map((d) => String((d.data as { destination?: string })?.destination || d.title)),
       ...(pastQuotes ?? []).map((q) => q.destination as string),
@@ -114,11 +123,8 @@ export default async function NewQuotePage({ searchParams }: { searchParams: Pro
   };
 
   // "Use saved package" (Home, library): start the editor with that package inserted. RLS limits it to this workspace.
-  let startPackage: LibraryItem | null = null;
-  if (sp.package && /^[0-9a-f-]{36}$/i.test(sp.package)) {
-    const { data } = await supabase.from("library_items").select("id, kind, title, summary, data, favorite, use_count, last_used_at, updated_at").eq("id", sp.package).eq("kind", "package").maybeSingle();
-    startPackage = (data as LibraryItem | null) ?? null;
-  }
+  const [pkg, extensions] = await Promise.all([packageP, extP!]);
+  const startPackage = ((pkg?.data as LibraryItem | null) ?? null);
 
   return (
     <QuoteBuilder
@@ -127,7 +133,7 @@ export default async function NewQuotePage({ searchParams }: { searchParams: Pro
       customers={customers ?? []}
       agency={builderAgency(a)}
       can={{ ai: ctx.plan.can.ai, tracking: ctx.plan.can.tracking }}
-      ext={builderExtensions((await getExtensions()).map)}
+      ext={builderExtensions(extensions.map)}
     />
   );
 }

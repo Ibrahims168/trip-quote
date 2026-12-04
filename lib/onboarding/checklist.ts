@@ -47,7 +47,7 @@ export function buildChecklist(f: ChecklistFacts, s: Pick<OnboardingState, "conf
     { id: "quote", label: "Create first quotation", hint: "Quick create takes about a minute", href: "/dashboard/quotes/new", done: f.quotes > 0, tour: "first-quote" },
     { id: "share", label: "Share first quotation", hint: "Send the link by email or WhatsApp", href: f.latestDraftId ? `/dashboard/quotes/${f.latestDraftId}` : "/dashboard/quotes", done: f.shared > 0 },
   );
-  if (caps.ai !== "off") tasks.push({ id: "ai", label: "Explore AI Assistant", hint: caps.ai === "on" ? "Draft quotations and itineraries from a request" : "See what TripQuote AI can do", href: "/dashboard/ai", done: f.aiUsed || s.seen.includes("ai"), tour: "ai-assistant" });
+  if (caps.ai !== "off") tasks.push({ id: "ai", label: "Explore AI Assistant", hint: caps.ai === "on" ? "Ask a question or draft a quotation on Home" : "See what TripQuote AI can do", href: "/dashboard/home?tool=ask", done: f.aiUsed || s.seen.includes("ai"), tour: "ai-assistant" });
   return tasks;
 }
 

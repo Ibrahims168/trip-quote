@@ -1,5 +1,6 @@
 import { BedDouble, CalendarDays, Car, Check, Globe, Mail, MapPin, Phone, Sparkles, Users, UtensilsCrossed, X } from "lucide-react";
 import { readTripProfile } from "@/lib/trip-profile";
+import { publicDetails } from "@/lib/service-details";
 import type { PublicQuote } from "@/lib/types";
 import { getDictionary, dirFor, t } from "@/lib/i18n";
 import { formatDate, formatMoney, nightsBetween } from "@/lib/currency";
@@ -187,9 +188,9 @@ export function PublicQuoteView({ data, token, embedded = false, demo = false }:
                                 {it.line_total !== null && <p className="shrink-0 text-sm font-medium tabular-nums">{money(it.line_total)}</p>}
                               </div>
                               {it.description && <p className="mt-1 text-sm text-slate-600">{it.description}</p>}
-                              {Object.keys(it.details ?? {}).length > 0 && (
+                              {Object.keys(publicDetails(it.details)).length > 0 && (
                                 <dl className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-xs">
-                                  {Object.entries(it.details).map(([k, v]) => (
+                                  {Object.entries(publicDetails(it.details)).map(([k, v]) => (
                                     <div key={k} className="flex gap-1"><dt className="text-slate-500">{d.detail[k] ?? k}:</dt><dd className="font-medium">{k === "meal_plan" ? d.meal[v] ?? v : v}</dd></div>
                                   ))}
                                 </dl>

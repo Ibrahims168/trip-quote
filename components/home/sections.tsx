@@ -144,7 +144,7 @@ function RecentRow({ it, compact, index }: { it: ContinueItem; compact: boolean;
     : it.type === "package"
       ? [
           { label: "Start a quotation from it", icon: FilePlus2, onSelect: () => router.push(it.href) },
-          { label: "Open library", icon: Library, onSelect: () => router.push("/dashboard/library") },
+          { label: "Open travel packages", icon: Library, onSelect: () => router.push(`/dashboard/packages?item=${it.id}`) },
         ]
       : [
           { label: "Open profile", icon: User, onSelect: () => router.push(it.href) },
@@ -155,7 +155,7 @@ function RecentRow({ it, compact, index }: { it: ContinueItem; compact: boolean;
     <li className={cn("group relative flex animate-fade-up items-center gap-3 px-4 transition-colors duration-150 hover:bg-[color-mix(in_srgb,var(--primary)_3.5%,transparent)] has-[a:focus-visible]:bg-muted/50 motion-reduce:animate-none", compact ? "py-2" : "py-2.5")}
       style={{ animationDelay: `${240 + index * 30}ms` }}>
       {/* The whole row opens the item; the buttons on the right sit above this link. */}
-      <Link href={it.href} aria-label={`${it.action} ${it.title}`} className="absolute inset-0 focus-visible:outline-none" />
+      <Link href={it.href} prefetch={false} aria-label={`${it.action} ${it.title}`} className="absolute inset-0 focus-visible:outline-none" />
       <Thumb src={it.image} label={it.label} type={it.type} size={compact ? 34 : 40} />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[13.5px] font-medium tracking-tight">{it.title}</span>
@@ -169,7 +169,7 @@ function RecentRow({ it, compact, index }: { it: ContinueItem; compact: boolean;
       {/* Time, swapped for the resume action on hover — one column, no reserved gap. */}
       <span className="relative z-10 hidden h-7 w-[76px] shrink-0 items-center justify-end sm:flex">
         <span className="text-[11.5px] whitespace-nowrap text-muted-foreground tabular-nums transition-opacity duration-150 group-hover:opacity-0" title={new Date(it.at).toLocaleString()}>{shortAgo(it.at)}</span>
-        <Link href={it.href} tabIndex={-1} aria-hidden
+        <Link href={it.href} prefetch={false} tabIndex={-1} aria-hidden
           className="absolute inset-y-0 end-0 inline-flex items-center gap-1 rounded-md px-2 text-[12px] font-medium whitespace-nowrap text-primary opacity-0 transition-opacity duration-150 group-hover:opacity-100 hover:bg-primary-soft">
           {it.action}<ArrowRight className="size-3" />
         </Link>
@@ -248,7 +248,7 @@ export function AgendaCard({ events, today: serverToday, delay }: { events: Agen
             const k = KIND[e.kind];
             return (
               <li key={e.id}>
-                <Link href={e.href} className="group flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 transition-colors hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none">
+                <Link href={e.href} prefetch={false} className="group flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 transition-colors hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none">
                   <span className={cn("grid size-7 shrink-0 place-items-center rounded-lg", toneTile, k.tile)}><k.icon className="size-3.5" /></span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[12.5px] font-medium">{e.title}</span>
@@ -282,7 +282,7 @@ export function RemindersCard({ items, more, delay }: { items: GlanceItem[]; mor
           const Icon = REMINDER_ICON[g.kind];
           return (
             <li key={g.key}>
-              <Link href={g.href} className="group flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 transition-colors hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none">
+              <Link href={g.href} prefetch={false} className="group flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 transition-colors hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none">
                 <span className={cn("grid size-7 shrink-0 place-items-center rounded-lg", toneTile, REMINDER_TONE[g.tone])}><Icon className="size-3.5" /></span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[12.5px] font-medium">{g.title}</span>
@@ -299,7 +299,7 @@ export function RemindersCard({ items, more, delay }: { items: GlanceItem[]; mor
 }
 
 // ── Pinned tools: shortcuts beyond the four cards ─────────────────────
-export function PinnedTools({ ids, onAction, delay }: { ids: ShortcutId[]; onAction: (a: "attach" | "package") => void; delay?: number }) {
+export function PinnedTools({ ids, onAction, delay }: { ids: ShortcutId[]; onAction: (a: "attach" | "package" | "import") => void; delay?: number }) {
   if (!ids.length) return null;
   return (
     <Card id="home-tools" title="Pinned tools" delay={delay} bodyClassName="grid grid-cols-2 gap-1 p-1.5">

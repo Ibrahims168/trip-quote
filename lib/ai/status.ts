@@ -23,6 +23,8 @@ export interface AiStatus {
   keyBroken: boolean;
   platformAvailable: boolean;
   ready: boolean;
+  /** Why ready is false: server key missing, migration missing, or another database error. */
+  notReady: "service_key" | "migration" | "error" | null;
   savedProvider: AiProviderId | null;
   savedModel: string | null;
   monthlyLimitSetting: number | null;
@@ -54,6 +56,7 @@ export async function getAiStatus(): Promise<AiStatus | null> {
     keyBroken: ai.keyBroken,
     platformAvailable: Boolean(platformProvider()),
     ready: ai.ready,
+    notReady: ai.notReady ?? null,
     savedProvider: ai.settings?.provider ?? null,
     savedModel: ai.settings?.model ?? null,
     monthlyLimitSetting: ai.settings?.monthly_request_limit ?? null,

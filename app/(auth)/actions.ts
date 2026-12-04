@@ -1,6 +1,6 @@
 "use server";
 import { redirect } from "next/navigation";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { limitByIp, rateLimit } from "@/lib/rate-limit";
@@ -10,6 +10,10 @@ import { needsMfa } from "@/lib/mfa";
 import { emails, sendEmail } from "@/lib/email";
 import { CURRENCY_CODES } from "@/lib/currency";
 import { appUrl } from "@/lib/utils";
+import { welcomeCookie } from "@/lib/motion/welcome";
+
+/** One-time branded welcome on the next dashboard paint (see components/motion/welcome.tsx). */
+const markWelcome = async (kind: "back" | "new") => { (await cookies()).set(welcomeCookie(kind)); };
 
 export type AuthState = { error?: string; message?: string } | undefined;
 
@@ -49,6 +53,7 @@ export async function login(_: AuthState, form: FormData): Promise<AuthState> {
   const next = safeNext(form.get("next"));
   if (await needsMfa(supabase)) redirect(`/login/mfa?next=${encodeURIComponent(next)}`);
   await securityEvent("auth.login_succeeded", { userId: signedIn.user?.id });
+  await markWelcome("back");
   redirect(next);
 }
 
@@ -92,7 +97,7 @@ export async function signup(_: AuthState, form: FormData): Promise<AuthState> {
   await sendEmail({ to: email, ...welcome });
 
   // If email confirmation is disabled (e.g. local dev), the user is signed in already.
-  if (data.session) redirect(next);
+  if (data.session) { await markWelcome("new"); redirect(next); }
   return { message: `We sent a verification link to ${email}. Click it to activate your account.` };
 }
 
@@ -149,6 +154,7 @@ export async function verifyMfa(_: AuthState, form: FormData): Promise<AuthState
     return { error: "That code didn't match. Use the newest code from your app." };
   }
   await securityEvent("auth.login_succeeded", { userId: u.user.id, mfa: true });
+  await markWelcome("back");
   redirect(safeNext(form.get("next")));
 }
 

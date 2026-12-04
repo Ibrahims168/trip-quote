@@ -1,11 +1,13 @@
 "use client";
+import { ServiceDetailsEditor } from "@/components/quote/service-details-editor";
 import { TourButton } from "@/components/onboarding/tour-button";
 import { RelativeTime } from "@/components/ui/relative-time";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
 import {
-  ArrowDownUp, CalendarClock, Check, Clock, Copy, Eye, Library, Lock, Mail, MapPin, Pencil, Phone, Plus, Search, Star, Trash2, Users, X,
+  ArrowDownUp, CalendarClock, Check, Clock, Copy, Eye, FileText, Library, Lock, Mail, MapPin, Package, Pencil, Phone, Plus, Search, Star, Trash2, Users, X,
 } from "lucide-react";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select, Textarea } from "@/components/ui/input";
 import { Dialog } from "@/components/ui/dialog";
@@ -61,12 +63,20 @@ function useIsDesktop() {
   return v;
 }
 
-export function LibraryManager({ initial, currency }: { initial: LibraryItem[]; currency: string }) {
+/**
+ * "packages": complete reusable travel offers (saved from a quotation).
+ * "resources": hotels, flights, transfers, activities, texts and templates — everything else.
+ */
+export type LibraryScope = "packages" | "resources";
+
+export function LibraryManager({ initial, currency, scope = "resources", initialId }: { initial: LibraryItem[]; currency: string; scope?: LibraryScope; initialId?: string | null }) {
+  const packages = scope === "packages";
+  const KINDS = packages ? [] : LIBRARY_ORDER.filter((k) => k !== "package");
   const [items, setItems] = useState(initial);
   const [term, setTerm] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const [sort, setSort] = useState<Sort>("recent");
-  const [selected, setSelected] = useState<string | null>(initial[0]?.id ?? null);
+  const [selected, setSelected] = useState<string | null>(initial.some((i) => i.id === initialId) ? initialId! : initial[0]?.id ?? null);
   const [mobileView, setMobileView] = useState(false);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [saving, start] = useTransition();
@@ -134,7 +144,18 @@ export function LibraryManager({ initial, currency }: { initial: LibraryItem[]; 
 
   const edit = (it: LibraryItem) => { setMobileView(false); setDraft({ id: it.id, kind: it.kind, title: it.title, summary: it.summary ?? "", favorite: it.favorite, data: { ...it.data } }); };
   const setData = (patch: Record<string, unknown>) => setDraft((d) => (d ? { ...d, data: { ...d.data, ...patch } } : d));
-  const filterLabel = filter === "all" ? "All items" : filter === "favorites" ? "Favorites" : filter === "recent" ? "Recently used" : LIBRARY_KINDS[filter].plural;
+  const filterLabel = filter === "all" ? (packages ? "All packages" : "All items") : filter === "favorites" ? "Favorites" : filter === "recent" ? "Recently used" : LIBRARY_KINDS[filter].plural;
+
+  if (!items.length && packages) {
+    return (
+      <EmptyState
+        icon={Package}
+        title="No travel packages yet"
+        body="A package is a complete trip you sell again and again. Open any quotation and choose “Save as reusable package” from its menu — it appears here, ready to start a new quotation in one click."
+        action={<Button asChild><Link href="/dashboard/quotes"><FileText className="size-4" /> Open a quotation</Link></Button>}
+      />
+    );
+  }
 
   if (!items.length) {
     return (
@@ -156,19 +177,19 @@ export function LibraryManager({ initial, currency }: { initial: LibraryItem[]; 
     <>
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_380px] xl:grid-cols-[210px_minmax(0,1fr)_400px]">
         {/* Type navigation (desktop XL) */}
-        <nav data-tour="lib-types" className="hidden xl:block" aria-label="Library types">
+        <nav data-tour="lib-types" className="hidden xl:block" aria-label={packages ? "Package filters" : "Library types"}>
           <div className="sticky top-6 space-y-4">
             <div className="space-y-px">
-              <NavItem active={filter === "all"} onClick={() => setFilter("all")} icon={Library} label="All items" count={items.length} />
+              <NavItem active={filter === "all"} onClick={() => setFilter("all")} icon={packages ? Package : Library} label={packages ? "All packages" : "All items"} count={items.length} />
               <NavItem active={filter === "favorites"} onClick={() => setFilter("favorites")} icon={Star} label="Favorites" count={items.filter((i) => i.favorite).length} />
               <NavItem active={filter === "recent"} onClick={() => setFilter("recent")} icon={Clock} label="Recently used" count={items.filter((i) => i.last_used_at).length} />
             </div>
-            <div>
+            {KINDS.length > 0 && <div>
               <p className="mb-1 px-2.5 text-[11px] font-medium text-muted-foreground">Types</p>
               <div className="space-y-px">
-                {LIBRARY_ORDER.map((k) => <NavItem key={k} active={filter === k} onClick={() => setFilter(k)} icon={LIBRARY_KINDS[k].icon} label={LIBRARY_KINDS[k].plural} count={counts[k]} />)}
+                {KINDS.map((k) => <NavItem key={k} active={filter === k} onClick={() => setFilter(k)} icon={LIBRARY_KINDS[k].icon} label={LIBRARY_KINDS[k].plural} count={counts[k]} />)}
               </div>
-            </div>
+            </div>}
           </div>
         </nav>
 
@@ -189,10 +210,14 @@ export function LibraryManager({ initial, currency }: { initial: LibraryItem[]; 
                 <option value="name">A–Z</option>
               </Select>
             </label>
-            <Select aria-label="Add to library" className="h-9 w-[96px] border-primary bg-primary text-[13px] font-medium text-white" value="" onChange={(e) => e.target.value && setDraft(blank(e.target.value as LibraryKind))}>
-              <option value="">+ Add</option>
-              {LIBRARY_ORDER.filter((k) => k !== "package").map((k) => <option key={k} value={k}>{LIBRARY_KINDS[k].label}</option>)}
-            </Select>
+            {packages ? (
+              <Button asChild size="sm" className="h-9"><Link href="/dashboard/quotes/new?mode=advanced"><Plus className="size-4" /> New quotation</Link></Button>
+            ) : (
+              <Select aria-label="Add to library" className="h-9 w-[96px] border-primary bg-primary text-[13px] font-medium text-white" value="" onChange={(e) => e.target.value && setDraft(blank(e.target.value as LibraryKind))}>
+                <option value="">+ Add</option>
+                {KINDS.map((k) => <option key={k} value={k}>{LIBRARY_KINDS[k].label}</option>)}
+              </Select>
+            )}
           </div>
 
           {/* Type chips (below XL) */}
@@ -200,17 +225,17 @@ export function LibraryManager({ initial, currency }: { initial: LibraryItem[]; 
             <Chip active={filter === "all"} onClick={() => setFilter("all")}>All <span className="opacity-60">{items.length}</span></Chip>
             <Chip active={filter === "favorites"} onClick={() => setFilter("favorites")}><Star className="size-3" /> Favorites</Chip>
             <Chip active={filter === "recent"} onClick={() => setFilter("recent")}><Clock className="size-3" /> Recent</Chip>
-            {LIBRARY_ORDER.filter((k) => counts[k] > 0).map((k) => <Chip key={k} active={filter === k} onClick={() => setFilter(k)}>{LIBRARY_KINDS[k].plural} <span className="opacity-60">{counts[k]}</span></Chip>)}
+            {KINDS.filter((k) => counts[k] > 0).map((k) => <Chip key={k} active={filter === k} onClick={() => setFilter(k)}>{LIBRARY_KINDS[k].plural} <span className="opacity-60">{counts[k]}</span></Chip>)}
           </div>
 
           {!visible.length ? (
             <div className="rounded-xl border border-dashed px-6 py-14 text-center text-sm text-muted-foreground">
               Nothing here yet.{" "}
               {filter !== "all" || term ? <button className="font-medium text-primary hover:underline" onClick={() => { setFilter("all"); setTerm(""); }}>Show everything</button>
-                : <button className="font-medium text-primary hover:underline" onClick={() => setDraft(blank("hotel"))}>Add an item</button>}
+                : !packages && <button className="font-medium text-primary hover:underline" onClick={() => setDraft(blank("hotel"))}>Add an item</button>}
             </div>
           ) : (
-            <ul data-tour="lib-list" className="overflow-hidden rounded-xl border bg-card" role="listbox" aria-label="Library items">
+            <ul data-tour="lib-list" className="overflow-hidden rounded-xl border bg-card" role="listbox" aria-label={packages ? "Travel packages" : "Library items"}>
               {visible.map((it) => {
                 const k = LIBRARY_KINDS[it.kind];
                 const price = priceOf(it);
@@ -253,7 +278,7 @@ export function LibraryManager({ initial, currency }: { initial: LibraryItem[]; 
               })}
             </ul>
           )}
-          <p className="mt-2 px-1 text-xs text-muted-foreground">{visible.length} of {items.length} items · Insert any item into a quotation with “From library” in the editor.</p>
+          <p className="mt-2 px-1 text-xs text-muted-foreground">{visible.length} of {items.length} {packages ? "packages · Start a new quotation from any package with one click." : "items · Insert any item into a quotation with “From library” in the editor."}</p>
         </section>
 
         {/* Detail panel (desktop) */}
@@ -325,8 +350,11 @@ function LibraryDetail({ item, currency, onEdit, onDelete, onStar, bare }: { ite
           {item.last_used_at && <span className="inline-flex items-center gap-1"><Clock className="size-3" /> Last used <RelativeTime iso={item.last_used_at} /></span>}
           <span className="inline-flex items-center gap-1"><CalendarClock className="size-3" /> Updated {formatDate(item.updated_at, "en", { day: "numeric", month: "short", year: "numeric" })}</span>
         </div>
-        <div className="mt-4 flex gap-2">
-          <Button size="sm" onClick={onEdit} className="flex-1"><Pencil className="size-3.5" /> Edit</Button>
+        {item.kind === "package" && (
+          <Button asChild size="sm" className="mt-4 w-full"><Link href={`/dashboard/quotes/new?mode=advanced&package=${item.id}`}><FileText className="size-3.5" /> Start a quotation from this package</Link></Button>
+        )}
+        <div className={cn("flex gap-2", item.kind === "package" ? "mt-2" : "mt-4")}>
+          <Button size="sm" variant={item.kind === "package" ? "outline" : "default"} onClick={onEdit} className="flex-1"><Pencil className="size-3.5" /> Edit</Button>
           <Button size="sm" variant="outline" onClick={onDelete} aria-label="Delete" className="text-danger hover:text-danger"><Trash2 className="size-3.5" /></Button>
         </div>
       </div>
@@ -506,22 +534,11 @@ function DraftForm({ draft, setDraft, setData, currency }: { draft: Draft; setDr
 
       {k.shape === "service" && k.category && (
         <>
-          {CATEGORIES[k.category].fields.map((f) => {
-            const details = (draft.data.details ?? {}) as Record<string, string>;
-            const set = (v: string) => setData({ details: { ...details, [f.key]: v } });
-            return (
-              <Field key={f.key} label={f.label}>
-                {f.options ? (
-                  <Select value={details[f.key] ?? ""} onChange={(e) => set(e.target.value)}>
-                    <option value="">—</option>
-                    {f.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-                  </Select>
-                ) : (
-                  <Input value={details[f.key] ?? ""} onChange={(e) => set(e.target.value)} placeholder={f.placeholder} />
-                )}
-              </Field>
-            );
-          })}
+          {CATEGORIES[k.category].fields.length > 0 && (
+            <div className="sm:col-span-2">
+              <ServiceDetailsEditor category={k.category} details={(draft.data.details ?? {}) as Record<string, string>} onChange={(details) => setData({ details })} />
+            </div>
+          )}
           <Field label={`Supplier cost (${currency}, private)`}><Input type="number" min="0" step="0.01" value={String(d.unit_cost ?? "")} onChange={(e) => setData({ unit_cost: e.target.value })} /></Field>
           <Field label={`Selling price (${currency})`}><Input type="number" min="0" step="0.01" value={String(d.unit_price ?? "")} onChange={(e) => setData({ unit_price: e.target.value })} /></Field>
           <label className="flex items-center gap-2 text-sm sm:col-span-2">

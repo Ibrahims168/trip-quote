@@ -162,8 +162,8 @@ function firstQuoteSteps(practice: boolean): TourStep[] {
     {
       id: "create", route: qc, target: "qc-create",
       title: "Create the draft",
-      body: "Click Create quotation. It's saved as a draft and opens in the full editor — nothing is sent to the customer.",
-      action: { kind: "event", event: "quote-created", hint: "Click “Create quotation”" },
+      body: "Click Generate quotation. You'll see each step as it happens; it's saved as a draft — nothing is sent to the customer.",
+      action: { kind: "event", event: "quote-created", hint: "Click “Generate quotation”" },
     },
     {
       id: "review-services", route: "/dashboard/quotes/:quote", target: "qb-services",
@@ -244,28 +244,29 @@ export const TOURS: TourDef[] = [
     ],
   },
   {
-    id: "smart-import", title: "Smart Import & Smart Paste", category: "smart-import", minutes: 2, start: "/dashboard/ai/import",
+    id: "smart-import", title: "Smart Import & Smart Paste", category: "smart-import", minutes: 2, start: "/dashboard/home?tool=import",
     summary: "Turn supplier messages, screenshots and PDFs into quotation services.",
     steps: [
-      { id: "intro", route: "/dashboard/ai/import", title: "Two ways to import", body: "Smart Paste reads text you paste (an email or WhatsApp message) and works on every plan. Smart Import uses TripQuote AI to read screenshots and PDFs." },
-      { id: "drop", route: "/dashboard/ai/import", target: "si-drop", title: "Add your documents", body: "Drop flight confirmations, hotel reservations or supplier offers — or paste a screenshot straight from your clipboard.", when: (c) => c.ai === "on" },
-      { id: "note", route: "/dashboard/ai/import", target: "si-note", optional: true, title: "Guide the extraction", body: "Optionally say what to take, e.g. “only the return flights and the second hotel”.", when: (c) => c.ai === "on" },
-      { id: "extract", route: "/dashboard/ai/import", target: "si-extract", title: "Extract and check", body: "Services appear on the right for you to check and edit. Anything unclear is flagged — never guessed — and passport or card numbers are never read.", when: (c) => c.ai === "on" },
-      { id: "results", route: "/dashboard/ai/import", target: "si-results", optional: true, title: "Add to a quotation", body: "Choose a new quotation or an existing one and add the checked services. You review everything before it's saved.", when: (c) => c.ai === "on" },
-      { id: "unavailable", route: "/dashboard/ai/import", target: "si-unavailable", optional: true, title: "Smart Import needs TripQuote AI", body: "Reading screenshots and PDFs is part of TripQuote AI. Smart Paste below works on your plan today.", when: (c) => c.ai !== "on" },
+      { id: "intro", route: "/dashboard/home?tool=import", title: "Smart Import lives in your AI workspace", body: "Smart Paste reads text you paste (an email or WhatsApp message) and works on every plan. Smart Import uses TripQuote AI to read screenshots, PDFs and pasted offers — right inside the conversation on Home." },
+      { id: "drop", route: "/dashboard/home?tool=import", target: "home-command", title: "Add your documents", body: "Drop flight confirmations, hotel reservations or supplier offers anywhere on Home, attach them with the paperclip, or paste a screenshot. Add a note like “only the return flights” if you like.", when: (c) => c.ai === "on" },
+      { id: "mode", route: "/dashboard/home?tool=import", target: "ai-tools", optional: true, title: "Smart Import mode", body: "Auto sends attachments to Smart Import by itself. Choose Smart Import here to read a pasted supplier offer too.", when: (c) => c.ai === "on" },
+      { id: "results", route: "/dashboard/home", target: "si-results", optional: true, title: "Check every service", body: "Each flight, hotel, transfer and activity gets its own card with the price, currency and the line it came from. Unclear details are flagged — never guessed. Edit, remove, approve or re-read any of them.", when: (c) => c.ai === "on" },
+      { id: "actions", route: "/dashboard/home", target: "si-actions", optional: true, title: "Then act on them", body: "Create a quotation, add the services to an existing one, set prices with a markup or margin, convert the currency, save a package or compare offers. Or just type it: “Add a 15% profit margin”.", tip: "These follow-ups are calculated by TripQuote and use no AI requests.", when: (c) => c.ai === "on" },
+      { id: "unavailable", route: "/dashboard/home?tool=import", target: "home-command", optional: true, title: "Smart Import needs TripQuote AI", body: "Reading screenshots and PDFs is part of TripQuote AI. Smart Paste below works on your plan today.", when: (c) => c.ai !== "on" },
       { id: "paste", route: "/dashboard/quotes/new", target: "qc-paste", title: "Smart Paste", body: "Paste any supplier text here and choose which details to apply — destination, dates, travelers, hotel, transfers, flights and price.", tip: "Runs in your browser. Nothing is sent anywhere." },
     ],
   },
   {
-    id: "ai-assistant", title: "TripQuote AI Assistant", category: "ai", minutes: 2, start: "/dashboard/ai",
-    summary: "Draft quotations from requests, generate itineraries and write customer messages.",
+    id: "ai-assistant", title: "Your AI workspace", category: "ai", minutes: 2, start: "/dashboard/home",
+    summary: "Ask questions, draft quotations and itineraries, and find anything — all from Home.",
     unavailable: (c) => (c.ai === "off" ? "The AI Assistant extension is turned off for your workspace." : null),
     steps: [
-      { id: "tools", route: "/dashboard/ai", target: "ai-tabs", title: "Three AI tools", body: "Turn a customer request into a quotation draft, design a day-by-day itinerary, or write a message in English, Hebrew or Arabic." },
-      { id: "unavailable", route: "/dashboard/ai", target: "ai-unavailable", optional: true, title: "Not switched on yet", body: "This explains what's needed to use TripQuote AI on your workspace — usually a plan or a provider key.", when: (c) => c.ai !== "on" },
-      { id: "workspace", route: "/dashboard/ai", target: "ai-workspace", title: "You stay in control", body: "Every result is a draft for you to review. AI never sets prices, confirms bookings or sends anything to customers on its own." },
-      { id: "status", route: "/dashboard/ai", target: "ai-status", title: "Usage", body: "See which provider is used and how many AI requests your workspace has used this month." },
-      { id: "copilot", target: "ai-button", optional: true, title: "Copilot on every page", body: "Open the Copilot panel from anywhere. Inside a quotation it can review it, draft the itinerary or import confirmations as edits you can undo.", tip: "Shortcut: Ctrl + J" },
+      { id: "composer", route: "/dashboard/home", target: "home-command", title: "Everything starts here", body: "Type what you need: “Show my revenue this month”, “Find customers traveling next week”, or a customer's request. Attach screenshots or PDFs to read them.", tip: "Searches, lists and figures are free — AI requests are confirmed first." },
+      { id: "tools", route: "/dashboard/home", target: "ai-tools", title: "Pick a tool — or let Auto decide", body: "Auto chooses the right mode for you. Or pick one: Smart Import, Create Quotation, Build Itinerary, Business Analytics or Search Workspace — plus Ask AI and Write a message under More." },
+      { id: "suggestions", route: "/dashboard/home", target: "ai-suggestions", optional: true, title: "Not sure where to start?", body: "Tap a suggestion to try it. Results appear as cards you can open, edit and save into the right place." },
+      { id: "unavailable", title: "AI isn't switched on yet", body: "Search, lists and business figures already work for free. Drafting with AI needs the Business plan or an AI provider key in AI settings.", when: (c) => c.ai !== "on" },
+      { id: "chats", target: "nav:home", optional: true, title: "Your conversations", body: "Chats are saved under Home in the sidebar. Open, rename, search or delete them from “All chats”." },
+      { id: "control", title: "You stay in control", body: "Every AI result is a draft for you to review. AI never sets prices, confirms bookings or sends anything to customers on its own.", tip: "Ctrl + J focuses the composer here, and opens the Copilot on other pages." },
     ],
   },
   {
@@ -280,7 +281,7 @@ export const TOURS: TourDef[] = [
     ],
   },
   {
-    id: "library", title: "Packages & library", category: "packages", minutes: 2, start: "/dashboard/library",
+    id: "library", title: "Library & templates", category: "packages", minutes: 2, start: "/dashboard/library",
     summary: "Save hotels, transfers, activities, policies and whole packages to reuse.",
     steps: [
       { id: "intro", route: "/dashboard/library", title: "Build once, reuse forever", body: "Your library holds the services and texts you sell often, so new quotations take seconds." },
@@ -313,7 +314,7 @@ export const TOURS: TourDef[] = [
     ],
   },
   {
-    id: "marketplace", title: "Extensions Marketplace", category: "extensions", minutes: 2, start: "/dashboard/extensions",
+    id: "marketplace", title: "Extensions", category: "extensions", minutes: 2, start: "/dashboard/extensions",
     summary: "Connect WhatsApp, calendars and payments, and switch features on or off.",
     steps: [
       { id: "tabs", route: "/dashboard/extensions", target: "mk-tabs", title: "Four sections", body: "Discover new integrations, manage what's installed, build automations and create API keys." },

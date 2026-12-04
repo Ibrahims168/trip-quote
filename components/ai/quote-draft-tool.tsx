@@ -28,14 +28,17 @@ const LABEL: Record<string, string> = { title: "Title", destination: "Destinatio
 
 interface Row { include: boolean; category: HandoffItem["category"]; title: string; description: string; details: Record<string, string>; quantity: string; origin: "requested" | "suggested" }
 
-export function QuoteDraftTool({ currency }: { currency: string }) {
+export const rowsFromDraft = (d: QuoteDraft): Row[] => d.services.map((s) => ({ include: true, category: s.category, title: s.title, description: s.description, details: Object.fromEntries(s.details.map((x) => [x.key, x.value])), quantity: s.quantity ? String(s.quantity) : "1", origin: s.origin }));
+
+/** `initial` opens straight on a draft the AI workspace already generated (no second AI request). */
+export function QuoteDraftTool({ currency, initial }: { currency: string; initial?: { request: string; draft: QuoteDraft; injection?: boolean } }) {
   const router = useRouter();
-  const [request, setRequest] = useState("");
+  const [request, setRequest] = useState(initial?.request ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [draft, setDraft] = useState<QuoteDraft | null>(null);
-  const [injection, setInjection] = useState(false);
-  const [rows, setRows] = useState<Row[]>([]);
+  const [draft, setDraft] = useState<QuoteDraft | null>(initial?.draft ?? null);
+  const [injection, setInjection] = useState(Boolean(initial?.injection));
+  const [rows, setRows] = useState<Row[]>(() => (initial ? rowsFromDraft(initial.draft) : []));
   const abort = useRef<AbortController | null>(null);
 
   // Hand-off from the Home command center: prefill the request, and run it if the agent already confirmed the AI request there.
@@ -58,7 +61,7 @@ export function QuoteDraftTool({ currency }: { currency: string }) {
       if (d.start_date && !d.end_date && d.nights) d.end_date = addDays(d.start_date, d.nights);
       setDraft(d);
       setInjection(res.injection);
-      setRows(d.services.map((s) => ({ include: true, category: s.category, title: s.title, description: s.description, details: Object.fromEntries(s.details.map((x) => [x.key, x.value])), quantity: s.quantity ? String(s.quantity) : "1", origin: s.origin })));
+      setRows(rowsFromDraft(d));
     } catch (e) {
       if (!(e instanceof AiClientError && e.code === "aborted")) setError(e instanceof Error ? e.message : "Couldn't build the draft.");
     } finally {

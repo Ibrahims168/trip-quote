@@ -54,25 +54,8 @@ export function Tooltip({ content, children, side = "top", className }: { conten
 const reduced = () => typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
 /** Tweens between values (e.g. when the date range changes). Static for reduced-motion users. */
-export function useTween(value: number, ms = 450) {
-  const [v, setV] = useState(value);
-  const from = useRef(value);
-  useEffect(() => {
-    if (reduced() || from.current === value) { from.current = value; setV(value); return; }
-    const start = performance.now(), a = from.current, b = value;
-    let raf = 0;
-    const step = (now: number) => {
-      const p = Math.min(1, (now - start) / ms);
-      const e = 1 - Math.pow(1 - p, 3);
-      setV(a + (b - a) * e);
-      if (p < 1) raf = requestAnimationFrame(step);
-      else from.current = b;
-    };
-    raf = requestAnimationFrame(step);
-    return () => { cancelAnimationFrame(raf); from.current = b; };
-  }, [value, ms]);
-  return v;
-}
+/** Counter tween — lives in the shared motion system (components/motion/hooks.ts). */
+export { useTween } from "@/components/motion/hooks";
 
 // ── Money ───────────────────────────────────────────────────────────
 /** Breakdown shown in tooltips: original amounts per currency + how the total was made. */

@@ -2,7 +2,7 @@ import { cn } from "@/lib/utils";
 
 /** Shimmer block. Reduced-motion users get a static block (global CSS rule). */
 export function Bone({ className }: { className?: string }) {
-  return <div className={cn("animate-pulse rounded-md bg-muted", className)} />;
+  return <div aria-hidden className={cn("tq-skeleton rounded-md", className)} />;
 }
 
 export function PageHeaderSkeleton({ actions = 1 }: { actions?: number }) {
@@ -76,7 +76,7 @@ export function FormSkeleton({ sections = 3 }: { sections?: number }) {
 export function EditorSkeleton() {
   return (
     <div aria-busy aria-label="Loading quotation editor">
-      <div className="-mx-4 mb-6 flex items-center justify-between border-b px-4 py-3 sm:-mx-8 sm:px-8">
+      <div className="-mx-4 mb-6 flex items-center justify-between border-b px-4 py-3 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
         <div className="flex items-center gap-3"><Bone className="size-9" /><div className="space-y-1.5"><Bone className="h-5 w-56 max-w-[50vw]" /><Bone className="h-3 w-32" /></div></div>
         <div className="hidden gap-2 sm:flex"><Bone className="h-8 w-24" /><Bone className="h-8 w-20" /><Bone className="h-8 w-20" /></div>
       </div>

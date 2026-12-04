@@ -50,7 +50,15 @@ export function AiSettings({ status: initial, usage }: { status: AiStatus; usage
   return (
     <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
       <div className="space-y-6">
-        {!status.ready && <Notice tone="warn">The AI database update hasn&apos;t been applied yet, so workspace keys, usage history and saved conversations are unavailable. Features using the platform key still work.</Notice>}
+        {!status.ready && (
+          <Notice tone="warn">
+            {status.notReady === "service_key"
+              ? <>This server is missing the <code>SUPABASE_SERVICE_ROLE_KEY</code> setting, so workspace keys, usage history and saved conversations can&apos;t be loaded. Add it to the hosting environment (e.g. Vercel → Settings → Environment Variables) and redeploy.</>
+              : status.notReady === "migration"
+                ? <>The AI database update (<code>20261208_ai</code>) hasn&apos;t been applied yet, so workspace keys, usage history and saved conversations are unavailable. Features using the platform key still work.</>
+                : <>The AI settings couldn&apos;t be loaded from the database right now. Workspace keys and usage history are temporarily unavailable — try again in a moment.</>}
+          </Notice>
+        )}
         {status.keyBroken && <Notice tone="warn">Your saved key can&apos;t be decrypted (the server&apos;s encryption key changed). Paste the key again to restore it.</Notice>}
 
         <Card>

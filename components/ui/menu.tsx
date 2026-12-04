@@ -84,7 +84,7 @@ function MenuPanel({ anchor, items, align, onClose, label, sub, setSub }: { anch
       ref={panel}
       role="menu"
       aria-label={label}
-      className="fixed z-[70] min-w-[210px] animate-[dialog-in_120ms_ease-out] rounded-lg border bg-card p-1 text-foreground shadow-xl"
+      className="fixed z-[70] min-w-[210px] origin-top animate-[dialog-in_var(--motion-popover)_var(--ease-enter)] rounded-lg border bg-card p-1 text-foreground shadow-xl"
       style={{ top: pos?.top ?? -9999, left: pos?.left ?? -9999 }}
       onClick={(e) => e.stopPropagation()}
     >
@@ -98,7 +98,7 @@ function MenuPanel({ anchor, items, align, onClose, label, sub, setSub }: { anch
                 {it.icon && <it.icon className="size-4 text-muted-foreground" />}<span className="flex-1">{it.label}</span><ChevronRight className="size-3.5 text-muted-foreground" />
               </button>
               {sub === i && (
-                <div role="menu" aria-label={it.label} className="absolute top-0 right-full z-10 me-1 min-w-[180px] rounded-lg border bg-card p-1 shadow-xl sm:right-auto sm:left-full sm:ms-1 sm:me-0">
+                <div role="menu" aria-label={it.label} className="absolute top-0 right-full z-10 me-1 min-w-[180px] animate-[tq-fade-in_var(--motion-popover)_var(--ease-standard)] rounded-lg border bg-card p-1 shadow-xl sm:right-auto sm:left-full sm:ms-1 sm:me-0">
                   {it.items.map((s, j) => s.type === "separator" ? <div key={j} className="my-1 border-t" /> : s.type === "item" || s.type === undefined ? (
                     <button key={j} type="button" role="menuitem" aria-disabled={s.disabled || undefined} disabled={s.disabled} onClick={() => { s.onSelect(); onClose(); }} className={cn("flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-start text-[13px] outline-none hover:bg-muted focus:bg-muted disabled:opacity-40", s.danger && "text-danger")}>
                       {s.icon && <s.icon className="size-4 text-muted-foreground" />}{s.label}

@@ -109,7 +109,7 @@ export function CalendarView({ year, month, gridStart, events, calendar }: { yea
             </ol>
           )}
           <p className="border-t px-4 py-2.5 text-[11.5px] text-muted-foreground">
-            {calendar === "connected" ? "Google Calendar is connected — automations add booking events there." : <>Want these in Google Calendar? <Link href="/dashboard/extensions" className="font-medium text-foreground hover:underline">Connect it in the Marketplace</Link>.</>}
+            {calendar === "connected" ? "Google Calendar is connected — automations add booking events there." : <>Want these in Google Calendar? <Link href="/dashboard/extensions" className="font-medium text-foreground hover:underline">Connect it in Extensions</Link>.</>}
           </p>
         </aside>
       </div>

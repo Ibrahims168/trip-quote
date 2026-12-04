@@ -53,7 +53,7 @@ const he: typeof en = {
   noteOptional: "הודעה לסוכן (לא חובה)",
   previewBanner: "תצוגה מקדימה לסוכן — הלקוח לא יראה פס זה. צפיות מהחשבון שלך אינן נספרות.",
   poweredBy: "מופעל על ידי TripQuote",
-  meal: { RO: "לינה בלבד", BB: "לינה וארוחת בוקר", HB: "חצי פנסיון", FB: "פנסיון מלא", AI: "הכל כלול" },
+  meal: { RO: "לינה בלבד", BB: "לינה וארוחת בוקר", HB: "חצי פנסיון", FB: "פנסיון מלא", AI: "הכל כלול", UAI: "אולטרה הכל כלול" },
   detail: {
     airline: "חברת תעופה", flight_number: "טיסה", route: "מסלול", departure: "המראה", arrival: "נחיתה",
     cabin: "מחלקה", baggage: "כבודה", room_type: "חדר", meal_plan: "ארוחות", nights: "לילות",

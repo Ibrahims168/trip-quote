@@ -417,7 +417,7 @@ export function CustomerIntegrations({ customerId, inline, hasPhone, hasEmail }:
     <div className="rounded-xl border bg-card">
       <div className="flex items-center justify-between border-b px-4 py-3">
         <p className="flex items-center gap-2 text-[14px] font-semibold tracking-tight"><ShieldCheck className="size-4 text-muted-foreground" /> Messaging &amp; integrations</p>
-        <Link href="/dashboard/extensions" className="text-xs font-medium text-primary hover:underline">Marketplace</Link>
+        <Link href="/dashboard/extensions" className="text-xs font-medium text-primary hover:underline">Extensions</Link>
       </div>
       <div className="space-y-4 p-4 text-[13px]">
         {error ? <p className="text-muted-foreground">{error}</p> : !m ? <Skeleton /> : (
@@ -459,7 +459,7 @@ export function CustomerIntegrations({ customerId, inline, hasPhone, hasEmail }:
             {a("google-sheets") && <ActionButton brand="google-sheets" label="Add to Google Sheets" loading={busy === "sheet"} onClick={() => run("sheet", "append_sheet_row", subject, {}, "Added to Google Sheets")} />}
           </div>
         )}
-        {inline.available.length === 0 && <p className="text-[12.5px] text-muted-foreground">Connect WhatsApp Business, Telegram or Gmail in the <Link href="/dashboard/extensions" className="text-primary hover:underline">Marketplace</Link> to message customers from here.</p>}
+        {inline.available.length === 0 && <p className="text-[12.5px] text-muted-foreground">Connect WhatsApp Business, Telegram or Gmail in <Link href="/dashboard/extensions" className="text-primary hover:underline">Extensions</Link> to message customers from here.</p>}
       </div>
 
       <Dialog open={consentOpen} onClose={() => setConsentOpen(false)} title="Record WhatsApp consent" description="WhatsApp requires customers to opt in before businesses message them."

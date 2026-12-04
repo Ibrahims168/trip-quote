@@ -3,7 +3,7 @@ import {
   buildActionCenter, buildAgenda, buildBriefing, computeKpis, computePipeline, resolveRange, sumMoney, wasOpenAt, type DashQuote, type Fx,
 } from "@/lib/dashboard/metrics";
 import { DEFAULT_PREFS, normalizePrefs, presetPrefs } from "@/lib/dashboard/layout";
-import { navHeight, pickNavLevel } from "@/lib/sidebar";
+import { navHeight, pickNavLevel, recentChatSlots, movedKeys, parseNavPrefs, MAX_PINS, CHAT_BASE, CHAT_ROW } from "@/lib/sidebar";
 
 // effectiveStatus() compares with the real clock, so tests are anchored to now.
 const NOW = new Date();
@@ -154,7 +154,10 @@ describe("buildAgenda", () => {
 describe("dashboard prefs", () => {
   it("normalizes untrusted JSON", () => {
     const p = normalizePrefs({ layout: [{ id: "kpis", size: "narrow" }, { id: "evil", size: "full" }, { id: "kpis", size: "full" }, { id: "actions", size: "half" }], density: "compact", range: "7d", quick: { order: ["ai", "nope"], pinned: ["ai"] }, dismissed: { old: day(-1), keep: day(3), bad: "x" } });
-    expect(p.layout).toEqual([{ id: "kpis", size: "full" }, { id: "actions", size: "half" }]);
+    // A v1 layout gains the Command Center widgets once (health right after the Action Center).
+    expect(p.layout).toEqual([{ id: "kpis", size: "full" }, { id: "actions", size: "half" }, { id: "health", size: "narrow" }, { id: "opportunities", size: "wide" }, { id: "radar", size: "narrow" }]);
+    expect(normalizePrefs({ ...p }).layout).toEqual(p.layout);
+    expect(normalizePrefs({ v: 2, layout: [{ id: "kpis", size: "full" }] }).layout).toEqual([{ id: "kpis", size: "full" }]);
     expect(p.density).toBe("compact");
     expect(p.range).toBe("7d");
     expect(p.quick.order[0]).toBe("ai");
@@ -174,6 +177,40 @@ describe("dashboard prefs", () => {
 
 describe("sidebar fit", () => {
   const groups = [[0, 0, 0, 3, 5], [2, 7], [4, 6], [8]];
+  it("counts the fixed chat block, so showing chats never changes the chosen level", () => {
+    const exact = navHeight(groups, "comfortable", 0);
+    expect(pickNavLevel(groups, exact, "auto").density).toBe("comfortable");
+    expect(pickNavLevel(groups, exact, "auto", CHAT_BASE).density).toBe("compact");
+    expect(pickNavLevel(groups, exact + CHAT_BASE, "auto", CHAT_BASE).density).toBe("comfortable");
+  });
+  it("a folded section keeps only its header (plus the page you are on)", () => {
+    const open = navHeight([[0, 0], [3, 5]], "comfortable", 0);
+    const folded = navHeight([[0, 0], { items: [], folded: true }], "comfortable", 0);
+    expect(open - folded).toBe(2 * 32 + 1);
+    expect(navHeight([[0, 0], { items: [5], folded: true }], "comfortable", 0)).toBe(folded + 32);
+  });
+  it("headerless blocks (the AI item) add no header height", () => {
+    expect(navHeight([{ items: [0], header: false }], "compact", 0)).toBe(28 + 12);
+  });
+  it("moves the highest priority numbers first and never priority 0 (pinned)", () => {
+    expect([...movedKeys([[0, 3], [5, 0]], 1)]).toEqual(["1:0"]);
+    expect([...movedKeys([[0, 3], [5, 0]], 9)].sort()).toEqual(["0:1", "1:0"]);
+  });
+  it("parses saved nav preferences defensively", () => {
+    expect(parseNavPrefs(encodeURIComponent(JSON.stringify({ pins: ["/dashboard/quotes", "/dashboard/quotes", 7], folded: ["tools"] })))).toEqual({ pins: ["/dashboard/quotes"], folded: ["tools"] });
+    expect(parseNavPrefs("not json")).toEqual({ pins: [], folded: [] });
+    expect(parseNavPrefs(undefined)).toEqual({ pins: [], folded: [] });
+    expect(parseNavPrefs(JSON.stringify({ pins: ["<script>"] })).pins).toEqual([]);
+    expect(parseNavPrefs(JSON.stringify({ pins: Array.from({ length: 20 }, (_, i) => "/p" + i) })).pins.length).toBe(MAX_PINS);
+  });
+  it("shows recent chats only with spare room, up to three", () => {
+    const comfy = { density: "comfortable" as const, moved: 0, scroll: false };
+    const need = navHeight(groups, "comfortable", 0) + CHAT_BASE;
+    expect(recentChatSlots(groups, comfy, need, CHAT_BASE)).toBe(0);
+    expect(recentChatSlots(groups, comfy, need + 2 * CHAT_ROW, CHAT_BASE)).toBe(2);
+    expect(recentChatSlots(groups, comfy, need + 50 * CHAT_ROW, CHAT_BASE)).toBe(3);
+    expect(recentChatSlots(groups, { ...comfy, density: "compact" }, 2000, CHAT_BASE)).toBe(0);
+  });
   it("prefers comfortable, then compact, then the More menu, then scrolling", () => {
     expect(pickNavLevel(groups, 1000, "auto")).toEqual({ density: "comfortable", moved: 0, scroll: false });
     expect(pickNavLevel(groups, navHeight(groups, "compact", 0), "auto")).toEqual({ density: "compact", moved: 0, scroll: false });

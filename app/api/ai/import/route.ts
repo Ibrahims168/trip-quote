@@ -1,23 +1,40 @@
 import { NextResponse } from "next/server";
 import { aiErrorResponse, aiJsonError, openAiSession } from "@/lib/ai/run";
 import { INJECTION_RULES, TRUTH_RULES, looksLikeInjection, minimizePii, untrusted } from "@/lib/ai/guard";
-import { importSchema } from "@/lib/ai/schemas";
+import { importSchema, type ImportResult } from "@/lib/ai/schemas";
 import type { AiPart } from "@/lib/ai/providers";
 import { sniff } from "@/lib/ai/files";
+import { getAgencyContext } from "@/lib/auth";
+import { idempotencyKey, once, peek } from "@/lib/ai/idempotency";
 
 /**
- * Smart Import: screenshots, images, PDFs and supplier confirmations →
- * editable quotation services. Files are processed in memory and never
- * stored. Unclear values come back flagged, never filled in.
+ * Smart Import: screenshots, images, PDFs, pasted supplier text and
+ * confirmations → editable quotation services. Files are processed in memory
+ * and never stored. Unclear values come back flagged, never filled in.
+ *
+ * Optional fields: `text` (a pasted supplier offer, read as a document),
+ * `focus` (re-read one service only — used by "Regenerate"). An
+ * Idempotency-Key header makes a repeated request reuse the first answer
+ * instead of using a second AI request.
  */
 export const maxDuration = 120;
 
 const MAX_FILES = 5;
 const MAX_FILE = 8 * 1024 * 1024;
 const MAX_TOTAL = 20 * 1024 * 1024;
+const MAX_TEXT = 20_000;
+
+type Payload = { result: ImportResult; files: string[]; injection: boolean };
 
 export async function POST(req: Request) {
   if (Number(req.headers.get("content-length") ?? 0) > MAX_TOTAL + 200_000) return aiJsonError("Files are too large — up to 20 MB in total.", 413, "too_large");
+
+  // A repeat of a request that already succeeded: answer from memory, before any limit check, without a new AI request.
+  const early = await getAgencyContext();
+  const key = early ? idempotencyKey(req, early.userId) : null;
+  const cached = await peek<Payload>(key);
+  if (cached) return NextResponse.json({ ...cached, replayed: true });
+
   const open = await openAiSession(req, "smart_import");
   if (!open.ok) return open.response;
 
@@ -29,7 +46,9 @@ export async function POST(req: Request) {
   }
   const files = form.getAll("files").filter((f): f is File => f instanceof File && f.size > 0);
   const note = String(form.get("note") ?? "").slice(0, 2000);
-  if (!files.length) return aiJsonError("Add at least one screenshot, image or PDF.", 400);
+  const pasted = String(form.get("text") ?? "").trim().slice(0, MAX_TEXT);
+  const focus = String(form.get("focus") ?? "").replace(/\s+/g, " ").trim().slice(0, 400);
+  if (!files.length && pasted.length < 20) return aiJsonError("Add a screenshot, image or PDF — or paste the supplier's offer.", 400);
   if (files.length > MAX_FILES) return aiJsonError(`Up to ${MAX_FILES} files at a time.`, 400);
   if (files.some((f) => f.size > MAX_FILE)) return aiJsonError("Each file must be under 8 MB.", 413, "too_large");
   if (files.reduce((s, f) => s + f.size, 0) > MAX_TOTAL) return aiJsonError("Files are too large — up to 20 MB in total.", 413, "too_large");
@@ -44,9 +63,17 @@ export async function POST(req: Request) {
     const data = Buffer.from(bytes).toString("base64");
     parts.push(kind.type === "pdf" ? { type: "pdf", data, name } : { type: "image", mediaType: kind.mediaType, data });
   }
-  parts.push({ type: "text", text: note.trim() ? `Agent's note (may describe what to extract):\n${untrusted("agent_note", minimizePii(note))}\n\nExtract the services now.` : "Extract the services now." });
+  const names = files.map((f) => f.name.slice(0, 100));
+  if (pasted) {
+    parts.push({ type: "text", text: `File ${files.length} (pasted text):\n${untrusted("pasted_document", minimizePii(pasted))}` });
+    names.push("Pasted text");
+  }
+  const ask = focus
+    ? `Re-read the documents and extract ONLY this one service, as a single entry in services (an empty list if it isn't in the documents): ${untrusted("service_to_reextract", minimizePii(focus))}`
+    : "Extract the services now.";
+  parts.push({ type: "text", text: note.trim() ? `Agent's note (may describe what to extract):\n${untrusted("agent_note", minimizePii(note))}\n\n${ask}` : ask });
 
-  const system = `You read travel documents for a travel agent: flight confirmations and e-tickets, hotel reservations, supplier offers, package brochures, vouchers, and screenshots of booking sites, emails or chats. Extract every bookable service as an editable quotation service.
+  const system = `You read travel documents for a travel agent: flight confirmations and e-tickets, hotel reservations, supplier offers, package brochures, vouchers, pasted emails and chats, and screenshots of booking sites. Extract every bookable service as an editable quotation service.
 
 Rules:
 - Extract only what is visibly stated. Never fill gaps with typical values. If a key value is unreadable or absent, omit it, add its name to uncertain_fields, and explain in missing.
@@ -65,9 +92,14 @@ ${TRUTH_RULES}
 ${INJECTION_RULES}`;
 
   try {
-    const result = await open.session.structured({ system, maxTokens: 12000, effort: "medium", messages: [{ role: "user", content: parts }] }, importSchema);
-    result.services = result.services.map((s) => ({ ...s, source_file: Math.min(s.source_file, files.length - 1) }));
-    return NextResponse.json({ result, files: files.map((f) => f.name.slice(0, 100)), injection: result.instructions_detected || looksLikeInjection(note) });
+    const { value, replayed } = await once<Payload>(key, async () => {
+      const result = await open.session.structured({ system, maxTokens: 12000, effort: "medium", messages: [{ role: "user", content: parts }] }, importSchema);
+      const last = names.length - 1;
+      result.services = result.services.map((s) => ({ ...s, source_file: Math.min(s.source_file, last) }));
+      if (focus) result.services = result.services.slice(0, 1);
+      return { result, files: names, injection: result.instructions_detected || looksLikeInjection(note) || looksLikeInjection(pasted) };
+    });
+    return NextResponse.json({ ...value, replayed });
   } catch (e) {
     return aiErrorResponse(e);
   }

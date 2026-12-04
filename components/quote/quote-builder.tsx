@@ -18,8 +18,12 @@ import { ItineraryEditor, newDay, type DayDraft } from "./itinerary-editor";
 import { SendQuotePanel } from "./send-quote-panel";
 import { BookingPayments, QuoteIntegrations } from "@/components/integrations/inline-panels";
 import type { InlineIntegrations } from "@/lib/integrations/types";
-import { LivePreview } from "./live-preview";
-import { LibraryPicker } from "./library-picker";
+import dynamic from "next/dynamic";
+import { ServiceDetailsEditor, type TripDates } from "./service-details-editor";
+import { publicDetails } from "@/lib/service-details";
+// Loaded on first use: the live preview carries the whole customer-page renderer.
+const LivePreview = dynamic(() => import("./live-preview").then((m) => m.LivePreview), { ssr: false, loading: () => <div className="h-full animate-pulse bg-muted/40" aria-hidden /> });
+const LibraryPicker = dynamic(() => import("./library-picker").then((m) => m.LibraryPicker), { ssr: false });
 import { CATEGORIES, CATEGORY_ORDER, type ItemCategory, type QuoteStatus } from "@/lib/quote-config";
 import { calculateQuote, priceFromMarkup, round2 } from "@/lib/pricing";
 import { CURRENCIES, formatDate, formatMoney } from "@/lib/currency";
@@ -41,6 +45,8 @@ import {
   addDays, nightsBetweenIso, suggestRooms,
   type HotelClass, type MealPlan, type PackageType, type TransferDirection, type TransferType, type TripProfile,
 } from "@/lib/trip-profile";
+import { notifySuccess } from "@/components/motion/celebrate";
+import { Swap } from "@/components/motion/primitives";
 
 export interface ItemDraft {
   key: string;
@@ -240,7 +246,8 @@ function toPublic(s: BuilderState, agency: BuilderAgency, meta: BuilderMeta | un
       category: i.category,
       title: i.title,
       description: i.description || null,
-      details: Object.fromEntries(Object.entries(i.details).filter(([, v]) => v?.trim())),
+      // Customer-safe: drops the pickers' internal "_" keys.
+      details: publicDetails(i.details),
       image_url: i.image_url,
       quantity: n(i.quantity),
       line_total: s.show_item_prices ? round2(n(i.quantity) * n(i.unit_price)) : null,
@@ -260,8 +267,8 @@ function toPublic(s: BuilderState, agency: BuilderAgency, meta: BuilderMeta | un
 const LIBRARY_KIND_FOR: Partial<Record<ItemCategory, LibraryKind>> = { hotel: "hotel", transfer: "transfer", activity: "activity", flight: "flight" };
 
 // ── Service row ─────────────────────────────────────────────────────
-function ItemRow({ item, currency, agencyId, onChange, onRemove, onSaveToLibrary }: {
-  item: ItemDraft; currency: string; agencyId: string; onChange: (i: ItemDraft) => void; onRemove: () => void; onSaveToLibrary?: () => void;
+function ItemRow({ item, currency, agencyId, trip, onChange, onRemove, onDuplicate, onSaveToLibrary }: {
+  item: ItemDraft; currency: string; agencyId: string; trip: TripDates; onChange: (i: ItemDraft) => void; onRemove: () => void; onDuplicate: () => void; onSaveToLibrary?: () => void;
 }) {
   const [open, setOpen] = useState(!item.title);
   const cat = CATEGORIES[item.category];
@@ -279,7 +286,8 @@ function ItemRow({ item, currency, agencyId, onChange, onRemove, onSaveToLibrary
         </div>
         <div className="flex items-center gap-1 md:hidden">
           <Button type="button" variant="ghost" size="icon" onClick={() => setOpen(!open)} aria-label="Details" aria-expanded={open}><ChevronDown className={cn("size-4 transition", open && "rotate-180")} /></Button>
-          <Button type="button" variant="ghost" size="icon" onClick={onRemove} aria-label="Remove"><Trash2 className="size-3.5" /></Button>
+          <Button type="button" variant="ghost" size="icon" onClick={onDuplicate} aria-label="Duplicate service" title="Duplicate"><Copy className="size-3.5" /></Button>
+          <Button type="button" variant="ghost" size="icon" onClick={onRemove} aria-label="Remove service" title="Remove"><Trash2 className="size-3.5" /></Button>
         </div>
         <div className="col-span-2 grid grid-cols-3 gap-2 md:contents">
           <Input type="number" min="0" step="any" value={item.quantity} onChange={(e) => set({ quantity: e.target.value })} aria-label="Quantity" title="Quantity" placeholder="Qty" />
@@ -291,7 +299,8 @@ function ItemRow({ item, currency, agencyId, onChange, onRemove, onSaveToLibrary
         </div>
         <div className="hidden items-center gap-1 md:flex">
           <Button type="button" variant="ghost" size="icon" onClick={() => setOpen(!open)} aria-label="Details" aria-expanded={open}><ChevronDown className={cn("size-4 transition", open && "rotate-180")} /></Button>
-          <Button type="button" variant="ghost" size="icon" onClick={onRemove} aria-label="Remove"><Trash2 className="size-3.5" /></Button>
+          <Button type="button" variant="ghost" size="icon" onClick={onDuplicate} aria-label="Duplicate service" title="Duplicate"><Copy className="size-3.5" /></Button>
+          <Button type="button" variant="ghost" size="icon" onClick={onRemove} aria-label="Remove service" title="Remove"><Trash2 className="size-3.5" /></Button>
         </div>
       </div>
       <div className="flex flex-wrap gap-x-4 gap-y-1 px-3 pb-2.5 text-[11.5px] text-muted-foreground">
@@ -301,18 +310,11 @@ function ItemRow({ item, currency, agencyId, onChange, onRemove, onSaveToLibrary
       </div>
       {open && (
         <div className="grid gap-3 border-t p-3 sm:grid-cols-2 lg:grid-cols-3">
-          {cat.fields.map((f) => (
-            <Field key={f.key} label={f.label}>
-              {f.options ? (
-                <Select value={item.details[f.key] ?? ""} onChange={(e) => set({ details: { ...item.details, [f.key]: e.target.value } })}>
-                  <option value="">—</option>
-                  {f.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-                </Select>
-              ) : (
-                <Input value={item.details[f.key] ?? ""} onChange={(e) => set({ details: { ...item.details, [f.key]: e.target.value } })} placeholder={f.placeholder} />
-              )}
-            </Field>
-          ))}
+          {cat.fields.length > 0 && (
+            <div className="sm:col-span-2 lg:col-span-3">
+              <ServiceDetailsEditor category={item.category} details={item.details} onChange={(details) => set({ details })} trip={trip} />
+            </div>
+          )}
           <Field label="Description (shown to customer)" className="sm:col-span-2 lg:col-span-3">
             <Textarea value={item.description} onChange={(e) => set({ description: e.target.value })} className="min-h-[60px]" />
           </Field>
@@ -526,7 +528,7 @@ export function QuoteBuilder({ initial, meta, customers, agency, can, ext: extPr
         toast.success("Quotation saved");
         router.replace(`/dashboard/quotes/${res.id}`);
       } else if (mode === "manual" || createdCustomer) {
-        if (mode === "manual") toast.success("Saved");
+        if (mode === "manual") notifySuccess("changes_saved", "Saved");
         router.refresh();
       }
       return res.id;
@@ -779,13 +781,14 @@ export function QuoteBuilder({ initial, meta, customers, agency, can, ext: extPr
         days: payload.days.map((d) => ({ title: d.title ?? "", location: d.location ?? "", description: d.description ?? "", accommodation: d.accommodation ?? "", transport: d.transport ?? "", activities: d.activities ?? [] })),
       },
     });
-    if (res.ok) toast.success("Saved as a reusable package");
+    if (res.ok) notifySuccess("package_created", "Saved as a reusable package", { description: "Find it in your library to start future quotations." });
     else toast.error(res.error);
   }
 
   const grouped = CATEGORY_ORDER.map((c) => ({ cat: c, items: s.items.filter((i) => i.category === c) }));
   const setItem = (item: ItemDraft) => update({ items: sRef.current.items.map((i) => (i.key === item.key ? item : i)) });
   const rooms = suggestRooms(n(s.adults), n(s.children));
+  const trip = useMemo<TripDates>(() => ({ start: s.start_date || undefined, end: s.end_date || undefined }), [s.start_date, s.end_date]);
 
   const sidebar = (
     <>
@@ -900,7 +903,7 @@ export function QuoteBuilder({ initial, meta, customers, agency, can, ext: extPr
   return (
     <div className="pb-24">
       {/* Top bar */}
-      <div data-tour="qb-header" className="-mx-4 mb-6 border-b bg-background/85 px-4 py-3 backdrop-blur sm:-mx-8 sm:px-8 lg:sticky lg:top-0 lg:z-20">
+      <div data-tour="qb-header" className="-mx-4 mb-6 border-b bg-background/85 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8 lg:sticky lg:top-0 lg:z-20">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex min-w-0 items-center gap-3">
             <Button asChild variant="ghost" size="icon"><Link href="/dashboard/quotes" aria-label="Back to quotations"><ArrowLeft className="size-4" /></Link></Button>
@@ -912,7 +915,7 @@ export function QuoteBuilder({ initial, meta, customers, agency, can, ext: extPr
               <p className="flex items-center gap-2 text-xs text-muted-foreground">
                 <span>{meta ? meta.reference : "Draft"}</span>
                 <span aria-hidden>·</span>
-                <span aria-live="polite"><SaveIndicator state={saveState} error={saveError} savedAt={savedAt} isNew={!s.id} offline={offline} /></span>
+                <span aria-live="polite"><Swap swapKey={offline ? `off-${saveState}` : saveState}><SaveIndicator state={saveState} error={saveError} savedAt={savedAt} isNew={!s.id} offline={offline} /></Swap></span>
               </p>
             </div>
           </div>
@@ -926,9 +929,9 @@ export function QuoteBuilder({ initial, meta, customers, agency, can, ext: extPr
                 <Sparkles className="size-3.5 text-[#7c6cf0]" /> Review
               </Button>
             )}
-            <Button data-tour="qb-preview" variant={preview ? "secondary" : "outline"} size="sm" onClick={togglePreview} title="Live preview (Ctrl+.)" aria-pressed={preview}><PanelRight className="size-3.5" /> Preview</Button>
+            <Button data-tour="qb-preview" variant={preview ? "secondary" : "outline"} size="sm" onClick={togglePreview} className="max-sm:hidden" title="Live preview (Ctrl+.)" aria-pressed={preview}><PanelRight className="size-3.5" /> Preview</Button>
             <Button data-tour="qb-library" variant="outline" size="sm" onClick={() => setPicker({})}><Library className="size-3.5" /> Library</Button>
-            <Button data-tour="qb-save" size="sm" onClick={() => void persist("manual")} disabled={saveState === "saving"} title="Save (Ctrl+S)">{saveState === "saving" ? <Loader2 className="size-3.5 animate-spin" /> : <Save className="size-3.5" />} Save</Button>
+            <Button data-tour="qb-save" size="sm" className="max-sm:hidden" onClick={() => void persist("manual")} disabled={saveState === "saving"} title="Save (Ctrl+S)">{saveState === "saving" ? <Loader2 className="size-3.5 animate-spin" /> : <Save className="size-3.5" />} Save</Button>
             <div className="relative">
               <Button variant="ghost" size="icon" onClick={() => setShowMore(!showMore)} aria-label="More actions" aria-expanded={showMore}><MoreHorizontal className="size-4" /></Button>
               {showMore && (
@@ -939,7 +942,7 @@ export function QuoteBuilder({ initial, meta, customers, agency, can, ext: extPr
                     {meta && (
                       <>
                         <MenuItem onClick={async () => { setShowMore(false); const r = await duplicateQuote(s.id!); if (r.ok) { toast.success("Duplicated"); router.push(`/dashboard/quotes/${r.id}`); } else toast.error(r.error); }}><Copy className="size-4" /> Duplicate</MenuItem>
-                        {meta.status !== "accepted" && <MenuItem onClick={async () => { setShowMore(false); const r = await setQuoteStatus(s.id!, "accepted"); if (r.ok) { toast.success("Marked as accepted"); router.refresh(); } }}><Check className="size-4" /> Mark as accepted</MenuItem>}
+                        {meta.status !== "accepted" && <MenuItem onClick={async () => { setShowMore(false); const r = await setQuoteStatus(s.id!, "accepted"); if (r.ok) { notifySuccess("quote_accepted", "Quotation accepted", { description: s.title || undefined }); router.refresh(); } }}><Check className="size-4" /> Mark as accepted</MenuItem>}
                         {meta.status !== "rejected" && <MenuItem onClick={async () => { setShowMore(false); const r = await setQuoteStatus(s.id!, "rejected"); if (r.ok) { toast.success("Marked as rejected"); router.refresh(); } }}><AlertCircle className="size-4" /> Mark as rejected</MenuItem>}
                         <div className="my-1 border-t" />
                         <MenuItem danger onClick={async () => { setShowMore(false); if (!confirm("Delete this quotation permanently?")) return; const r = await deleteQuote(s.id!); if (r.ok) { toast.success("Deleted"); router.push("/dashboard/quotes"); } else toast.error(r.error); }}><Trash2 className="size-4" /> Delete</MenuItem>
@@ -1076,8 +1079,22 @@ export function QuoteBuilder({ initial, meta, customers, agency, can, ext: extPr
                         item={it}
                         currency={s.currency}
                         agencyId={agency.id}
+                        trip={trip}
                         onChange={setItem}
-                        onRemove={() => update({ items: sRef.current.items.filter((x) => x.key !== it.key) })}
+                        onRemove={() => {
+                          const list = sRef.current.items;
+                          const at = list.findIndex((x) => x.key === it.key);
+                          update({ items: list.filter((x) => x.key !== it.key) });
+                          // Undo puts back exactly this service at its old position, even after other edits.
+                          toast(`Removed “${it.title || CATEGORIES[it.category].label}”`, { action: { label: "Undo", onClick: () => { const cur = sRef.current.items; if (cur.some((x) => x.key === it.key)) return; update({ items: [...cur.slice(0, at), it, ...cur.slice(at)] }); } } });
+                        }}
+                        onDuplicate={() => {
+                          const list = sRef.current.items;
+                          const at = list.findIndex((x) => x.key === it.key);
+                          const copy = { ...it, key: crypto.randomUUID(), details: { ...it.details } };
+                          update({ items: [...list.slice(0, at + 1), copy, ...list.slice(at + 1)] });
+                          toast.success("Service duplicated");
+                        }}
                         onSaveToLibrary={LIBRARY_KIND_FOR[it.category] ? () => void saveItemToLibrary(it) : undefined}
                       />
                     ))}
@@ -1152,7 +1169,7 @@ export function QuoteBuilder({ initial, meta, customers, agency, can, ext: extPr
         )}
       </div>
 
-      <LibraryPicker open={picker !== null} kinds={picker?.kinds} onClose={() => setPicker(null)} onInsert={insertFromLibrary} currency={s.currency} />
+      {picker !== null && <LibraryPicker open kinds={picker?.kinds} onClose={() => setPicker(null)} onInsert={insertFromLibrary} currency={s.currency} />}
 
       {/* Sticky save bar on small screens */}
       <div className="fixed inset-x-0 bottom-0 z-30 border-t bg-card/95 p-3 backdrop-blur xl:hidden">

@@ -14,11 +14,12 @@ import { DayList, STYLES } from "./day-list";
 /** Personalised day-by-day itineraries that can be refined and inserted into a quotation. */
 const INTERESTS = ["Culture", "Food & wine", "Beaches", "Nature", "History", "Nightlife", "Shopping", "Adventure", "Wellness", "Family fun", "Photography"];
 
-export function ItineraryTool({ quotes }: { quotes: { id: string; title: string }[] }) {
+/** `initial` opens on an itinerary the AI workspace already generated (no second AI request). */
+export function ItineraryTool({ quotes, initial }: { quotes: { id: string; title: string }[]; initial?: { days: AiDay[]; destination: string; start?: string | null; adults?: number; children?: number; notes?: string } }) {
   const router = useRouter();
-  const [f, setF] = useState({ destination: "", start: "", days: "6", adults: "2", children: "0", budget: "" as "" | "budget" | "mid" | "luxury", pace: "balanced" as "relaxed" | "balanced" | "packed", style: "", notes: "" });
+  const [f, setF] = useState({ destination: initial?.destination ?? "", start: initial?.start ?? "", days: String(initial?.days.length ?? 6), adults: String(initial?.adults ?? 2), children: String(initial?.children ?? 0), budget: "" as "" | "budget" | "mid" | "luxury", pace: "balanced" as "relaxed" | "balanced" | "packed", style: "", notes: initial?.notes ?? "" });
   const [interests, setInterests] = useState<string[]>([]);
-  const [days, setDays] = useState<AiDay[] | null>(null);
+  const [days, setDays] = useState<AiDay[] | null>(initial?.days ?? null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [target, setTarget] = useState("new");

@@ -244,9 +244,10 @@ describe("guides, tips and announcements", () => {
   });
 
   it("picks the right first-visit intro", () => {
-    expect(introFor("/dashboard/ai/import", "", OWNER)!.id).toBe("intro:smart-import");
-    expect(introFor("/dashboard/ai", "", OWNER)!.id).toBe("intro:ai");
-    expect(introFor("/dashboard/ai", "", { ...OWNER, ai: "off" })).toBeNull();
+    expect(introFor("/dashboard/home", "?tool=import", OWNER)!.id).toBe("intro:smart-import");
+    expect(introFor("/dashboard/home", "", OWNER)).toBeNull();
+    // The old AI page now redirects to Home, whose composer explains itself — no extra popup.
+    expect(introFor("/dashboard/ai", "", OWNER)).toBeNull();
     expect(introFor("/dashboard/quotes/new", "?practice=1", OWNER)).toBeNull();
     expect(introFor("/dashboard/home", "", OWNER)).toBeNull();
   });

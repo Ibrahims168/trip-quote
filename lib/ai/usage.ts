@@ -26,7 +26,9 @@ export interface UsageEntry {
 }
 
 export async function recordUsage(e: UsageEntry) {
-  memory.set(memKey(e.agencyId), (memory.get(memKey(e.agencyId)) ?? 0) + 1);
+  // One credit per answer the agent received: failed calls and the hidden corrective retry of an
+  // invalid answer are logged (with their cost) but do not count against the monthly allowance.
+  if (e.status === "ok") memory.set(memKey(e.agencyId), (memory.get(memKey(e.agencyId)) ?? 0) + 1);
   const cost = estimateCost(e.provider, e.model, e.inputTokens, e.outputTokens) ?? 0;
   log.info("ai.call", { agencyId: e.agencyId, feature: e.feature, provider: e.provider, model: e.model, in: e.inputTokens, out: e.outputTokens, status: e.status });
   if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return;
@@ -37,11 +39,11 @@ export async function recordUsage(e: UsageEntry) {
   if (error && !missingAiTable(error.message)) log.error("ai.usage_insert_failed", { code: error.code });
 }
 
-/** Provider calls this calendar month (failed calls that never reached the model don't count). */
+/** AI requests that produced an answer this calendar month (errors, refusals and invalid-output retries don't count). */
 export async function monthlyRequests(agencyId: string): Promise<number> {
   if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return memory.get(memKey(agencyId)) ?? 0;
   const { count, error } = await createAdminClient().from("ai_usage").select("id", { count: "exact", head: true })
-    .eq("agency_id", agencyId).gte("created_at", monthStart()).neq("status", "error");
+    .eq("agency_id", agencyId).gte("created_at", monthStart()).eq("status", "ok");
   if (error) return memory.get(memKey(agencyId)) ?? 0;
   return count ?? 0;
 }
@@ -64,7 +66,7 @@ export async function usageSummary(agencyId: string): Promise<UsageSummary> {
   const by = new Map<string, { requests: number; costUsd: number }>();
   const s: UsageSummary = { requests: 0, inputTokens: 0, outputTokens: 0, costUsd: 0, byFeature: [], ready: true };
   for (const r of data ?? []) {
-    if (r.status !== "error") s.requests++;
+    if (r.status === "ok") s.requests++;
     s.inputTokens += r.input_tokens;
     s.outputTokens += r.output_tokens;
     s.costUsd += Number(r.cost_usd);

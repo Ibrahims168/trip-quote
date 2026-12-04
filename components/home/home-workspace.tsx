@@ -18,7 +18,8 @@ import { ChecklistCard } from "@/components/onboarding/checklist-card";
 import { useOnboarding } from "@/components/onboarding/provider";
 import type { AgendaEvent } from "@/lib/dashboard/metrics";
 import { saveHomePrefs, homeCustomersByIds } from "@/app/dashboard/home/actions";
-import { CommandCenter, type CommandApi, type HomeAi } from "./command-center";
+import type { CommandApi, HomeAi } from "./ai/model";
+import { AiWorkspace } from "./ai/ai-workspace";
 import { CARD_COUNT, Shortcuts } from "./shortcuts";
 import { AgendaCard, PinnedTools, RecentWork, RemindersCard } from "./sections";
 
@@ -36,6 +37,10 @@ export interface HomeWorkspaceProps {
   today: string | null;
   /** Real activity behind the Getting started checklist. */
   checklist: ChecklistFacts;
+  currency: string;
+  defaultMarkup: number;
+  /** Recent quotations, for “insert into…” targets in the AI preview. */
+  quotes: { id: string; title: string }[];
   ai: HomeAi;
   /** Greeting computed on the server from the remembered timezone (null on a first visit). */
   initialGreeting: string | null;
@@ -106,7 +111,7 @@ export function HomeWorkspace(p: HomeWorkspaceProps) {
   // New people (and anyone who restarted onboarding) get the checklist; long-time users aren't nagged with it.
   const showOnboarding = show("onboarding") && !prefs.onboardingDismissed && (p.stage === "new" || ob.state.wizard.status !== "not_needed");
   const resume = useMemo(() => (p.stage === "returning" ? p.items.find((i) => i.type === "draft") : undefined), [p.stage, p.items]);
-  const onAction = (a: "attach" | "package") => (a === "attach" ? cmd.current?.attach() : cmd.current?.choosePackage());
+  const onAction = (a: "attach" | "package" | "import") => (a === "attach" ? cmd.current?.attach() : a === "import" ? cmd.current?.startImport() : cmd.current?.choosePackage());
   const extraTools = show("shortcuts") ? prefs.shortcuts.slice(CARD_COUNT) : [];
   const name = p.firstName;
   const gap = compact ? "gap-3" : "gap-4";
@@ -120,46 +125,54 @@ export function HomeWorkspace(p: HomeWorkspaceProps) {
   ].filter(Boolean);
   const hasSide = side.length > 0;
 
-  return (
-    <div data-home className={cn("mx-auto flex w-full max-w-[1120px] flex-col", gap, compact ? "pb-4" : "pb-8")}>
-      {/* Welcome: date, greeting and the command center on a faintly tinted panel. */}
-      <section aria-labelledby="home-hello" className={cn("home-welcome home-card animate-fade-up motion-reduce:animate-none", compact ? "px-4 py-4 sm:px-6" : "px-4 py-5 sm:px-8 [@media(min-height:860px)]:py-7")}>
-        <div className="absolute end-2.5 top-2.5 z-20">
-          <Button variant="ghost" size="sm" onClick={() => setCustomize(true)} className="h-7 gap-1.5 px-2 text-[12px] text-muted-foreground hover:bg-card/80" aria-label="Customize Home" data-tour="home-customize">
-            <SlidersHorizontal className="size-3.5" /><span className="hidden sm:inline">Customize</span>
-          </Button>
-        </div>
-        <div className="mx-auto max-w-[700px]">
-          <header className="text-center">
-            <p className={cn("text-[11.5px] font-medium tracking-[0.08em] text-primary/80 uppercase transition-opacity duration-300", dateLabel ? "opacity-100" : "opacity-0")}>{dateLabel ?? "Today"}</p>
-            {/* The greeting depends on the viewer's clock: rendered server-side when the timezone is known, else it fades in. */}
-            <h1 id="home-hello" className={cn("mt-1 font-semibold tracking-[-0.02em] text-balance transition-opacity duration-300", compact ? "text-[22px]" : "text-[24px] sm:text-[28px]", hello ? "opacity-100" : "opacity-0")}>
-              {hello ?? "Welcome"}{name ? `, ${name}` : ""}
-            </h1>
-            <p className="mt-1 text-[14px] text-muted-foreground">What would you like to do today?</p>
-          </header>
-
-          <div data-tour="home-command" className={cn(compact ? "mt-3.5" : "mt-4 [@media(min-height:860px)]:mt-5")}>
-            <CommandCenter ai={p.ai} examples={p.examples} apiRef={cmd} />
-          </div>
-
-          {resume && (
-            <p className="mt-2.5 text-center text-[12.5px] text-muted-foreground">
-              You were working on <Link href={resume.href} className="font-medium text-foreground underline decoration-primary/30 underline-offset-4 transition-colors hover:decoration-primary">{resume.title}</Link> — pick up where you left off.
-            </p>
-          )}
-        </div>
-      </section>
-
+  // Dashboard shown under the composer until a conversation starts.
+  const dashboard = (
+    <div className={cn("flex flex-col", gap)}>
       {show("shortcuts") && <Shortcuts ids={prefs.shortcuts} onChange={(ids) => update((x) => ({ ...x, shortcuts: ids }))} onAction={onAction} />}
-
       {(show("continue") || hasSide) && (
         <div className={cn("grid items-start", gap, show("continue") && hasSide && "lg:grid-cols-[minmax(0,2fr)_minmax(300px,1fr)]")}>
           {show("continue") && <RecentWork items={items} stage={p.stage} compact={compact} delay={200} />}
           {hasSide && <div className={cn("grid min-w-0 items-start", gap, side.length > 1 && !show("continue") && "md:grid-cols-2", side.length > 1 && show("continue") && "md:max-lg:grid-cols-2")}>{side}</div>}
         </div>
       )}
+    </div>
+  );
 
+  const greeting = (
+    <header className="relative w-full">
+      <div className="absolute end-0 -top-2 sm:top-0">
+        <Button variant="ghost" size="sm" onClick={() => setCustomize(true)} className="h-7 gap-1.5 px-2 text-[12px] text-muted-foreground" aria-label="Customize Home" data-tour="home-customize">
+          <SlidersHorizontal className="size-3.5" /><span className="hidden sm:inline">Customize</span>
+        </Button>
+      </div>
+      <p className={cn("inline-flex items-center gap-1.5 rounded-full border bg-card/60 px-2.5 py-0.5 text-[11.5px] font-medium text-muted-foreground backdrop-blur transition-opacity duration-300", dateLabel ? "opacity-100" : "opacity-0")}>
+        <span className="size-1.5 rounded-full bg-gradient-to-r from-primary to-[#7c6cf0]" aria-hidden />{dateLabel ?? "Today"}
+      </p>
+      {/* The greeting depends on the viewer's clock: rendered server-side when the timezone is known, else it fades in. */}
+      <h1 id="home-hello" className={cn("mt-3 text-[30px] font-semibold tracking-[-0.03em] text-balance transition-opacity duration-300 sm:text-[40px]", hello ? "opacity-100" : "opacity-0")}>
+        {hello ?? "Welcome"}{name ? <>, <span className="ai-gradient-text">{name}</span></> : ""}
+      </h1>
+      <p className="mt-2 text-[15px] text-muted-foreground sm:text-[16px]">What can I help you with today?</p>
+    </header>
+  );
+
+  return (
+    <div data-home className={cn("mx-auto flex w-full max-w-[1180px] flex-col", compact ? "pb-4" : "pb-8")}>
+      <AiWorkspace
+        apiRef={cmd}
+        greeting={greeting}
+        examples={p.examples}
+        ai={p.ai}
+        currency={p.currency}
+        defaultMarkup={p.defaultMarkup}
+        quotes={p.quotes}
+        dashboard={dashboard}
+        resume={resume && (
+          <p className="text-center text-[12.5px] text-muted-foreground">
+            You were working on <Link href={resume.href} className="font-medium text-foreground underline decoration-primary/30 underline-offset-4 transition-colors hover:decoration-primary">{resume.title}</Link> — pick up where you left off.
+          </p>
+        )}
+      />
       <CustomizeDialog open={customize} onClose={() => setCustomize(false)} prefs={prefs} update={update} where={where} stage={p.stage} />
     </div>
   );

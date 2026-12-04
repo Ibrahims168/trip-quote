@@ -104,9 +104,9 @@ export function DashboardHeader({ firstName, agencyName, actions, range, onRange
               { type: "label", label: "Create" },
               { label: "Quick create", icon: Zap, hint: "N", onSelect: () => router.push("/dashboard/quotes/new") },
               { label: "Smart Paste", icon: ClipboardPaste, hint: "P", onSelect: () => router.push("/dashboard/quotes/new?paste=1") },
-              { label: can.ai ? "Create with AI" : "Create with AI (Business)", icon: Wand2, hint: "A", onSelect: () => router.push(can.ai ? "/dashboard/ai" : "/dashboard/billing") },
+              { label: can.ai ? "Create with AI" : "Create with AI (Business)", icon: Wand2, hint: "A", onSelect: () => router.push(can.ai ? "/dashboard/home?tool=quote" : "/dashboard/billing") },
               { label: "From saved package", icon: Package, hint: "B", onSelect: () => router.push("/dashboard/library") },
-              { label: "Import supplier offer", icon: FileUp, hint: "I", onSelect: () => router.push("/dashboard/ai/import") },
+              { label: "Import supplier offer", icon: FileUp, hint: "I", onSelect: () => router.push("/dashboard/home?tool=import") },
               { type: "separator" },
               { label: "Advanced editor", icon: Settings2, onSelect: () => router.push("/dashboard/quotes/new?mode=advanced") },
             ]}

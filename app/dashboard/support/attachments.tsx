@@ -2,7 +2,8 @@
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { FileText, Loader2, Paperclip, X } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
+// The browser Supabase client is loaded only when needed (uploads / sign-in security), keeping it out of the page bundle.
+const browserClient = () => import("@/lib/supabase/client").then((m) => m.createClient());
 import { ATTACHMENT_MAX_FILES, ATTACHMENT_TYPES, validateAttachment } from "@/lib/support";
 
 export interface Attachment { path: string; name: string; size: number; type: string }
@@ -18,7 +19,7 @@ export function AttachmentPicker({ agencyId, value, onChange, onBusyChange }: { 
     if (files.length > list.length) toast.error(`Up to ${ATTACHMENT_MAX_FILES} files per message.`);
     setBusy(true);
     onBusyChange?.(true);
-    const supabase = createClient();
+    const supabase = (await browserClient());
     const added: Attachment[] = [];
     for (const f of list) {
       const err = validateAttachment(f);

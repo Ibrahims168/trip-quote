@@ -70,7 +70,7 @@ const CAT_ICON: Record<DemoLine["category"], LucideIcon> = { hotel: BedDouble, t
 const NAV: { group: string; items: { k: string; label: string; icon: LucideIcon }[] }[] = [
   { group: "Workspace", items: [{ k: "home", label: "Home", icon: House }, { k: "overview", label: "Overview", icon: LayoutDashboard }, { k: "quotes", label: "Quotations", icon: FileText }, { k: "customers", label: "Customers", icon: Users }, { k: "library", label: "Packages & library", icon: Library }, { k: "calendar", label: "Calendar", icon: CalendarDays }] },
   { group: "Tools", items: [{ k: "ai", label: "AI Assistant", icon: Sparkles }] },
-  { group: "Business", items: [{ k: "analytics", label: "Analytics", icon: BarChart3 }, { k: "extensions", label: "Marketplace", icon: Puzzle }] },
+  { group: "Business", items: [{ k: "analytics", label: "Analytics", icon: BarChart3 }, { k: "extensions", label: "Extensions", icon: Puzzle }] },
 ];
 
 export function AppShell({ active, children }: { active: string; children: React.ReactNode }) {

@@ -1,15 +1,17 @@
 import Link from "next/link";
 import type { LucideIcon } from "lucide-react";
 import { BellRing, Circle, Eye, FilePen, FilePlus2, MessageSquareText, PartyPopper, Send, ThumbsDown, Timer } from "lucide-react";
-import { canManageAgency, requireAgency } from "@/lib/auth";
+import { requireAgency } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { effectiveStatus } from "@/lib/stats";
 import { weeklySeries, type InsightQuote } from "@/lib/insights";
 import { appUrl, cn, timeAgo } from "@/lib/utils";
-import { getExtensions } from "@/lib/extensions/server";
-import { followUpConfig } from "@/lib/extensions/state";
 import { buildActionCenter, buildAgenda, buildBriefing, computeKpis, computePipeline, isRangeKey, resolveRange, type DashQuote } from "@/lib/dashboard/metrics";
-import { calendarConnection, loadDashboardPrefs, loadDashQuotes, loadFollowUps, loadFx, loadPayments } from "@/lib/dashboard/server";
+import { calendarConnection, loadDashboardPrefs } from "@/lib/dashboard/server";
+import { loadAnalyticsData } from "@/lib/analytics/server";
+import { enrich } from "@/lib/analytics/model";
+import { healthScore } from "@/lib/analytics/health";
+import { operationsRadar, opportunities } from "@/lib/analytics/operations";
 import { DashboardWorkspace, type RecentRow } from "@/components/dashboard/workspace";
 
 export const dynamic = "force-dynamic";
@@ -23,32 +25,27 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const cur = ctx.agency.default_currency;
   const now = new Date();
   const today = now.toISOString().slice(0, 10);
-  const in30 = new Date(now.getTime() + 30 * DAY).toISOString().slice(0, 10);
 
-  const [quotes, followUps, payments, saved, ext, calendar, eventsRes, changeRes, customersRes] = await Promise.all([
-    loadDashQuotes(),
-    loadFollowUps(in30),
-    loadPayments(in30),
+  // Shared analytics layer: same loader, metric definitions, FX and privacy rules as Analytics.
+  const [data, saved, calendar, eventsRes, customersRes] = await Promise.all([
+    loadAnalyticsData(),
     loadDashboardPrefs(ctx.userId),
-    getExtensions(),
     calendarConnection(),
     supabase.from("quote_events").select("id, type, meta, created_at, quote:quotes(id, reference, title)").order("created_at", { ascending: false }).limit(16),
-    supabase.from("quote_events").select("quote_id, meta, created_at").eq("type", "change_requested").order("created_at", { ascending: false }).limit(300),
     supabase.from("customers").select("id", { count: "exact", head: true }),
   ]);
+  const { fx, access, followUps, duePayments: payments, changeRequests: requests } = data;
+  const quotes = [...data.quotes].sort((a, b) => b.updated_at.localeCompare(a.updated_at));
 
   const rangeParam = Array.isArray(sp.range) ? sp.range[0] : sp.range;
   const rangeKey = isRangeKey(rangeParam) ? rangeParam : saved.prefs?.range ?? "30d";
   const range = resolveRange(rangeKey, now);
 
-  // Profit is private business data: owners/admins only, and only while the Profit Manager extension is on.
-  const showProfit = canManageAgency(ctx.role) && ext.map["profit-manager"].on;
-  const fu = followUpConfig(ext.map);
-  const tracking = ctx.plan.can.tracking && fu.tracking;
-  const fx = await loadFx(cur, [...quotes.map((q) => q.currency), ...payments.map((p) => p.currency)]);
-
-  const requests = new Map<string, { created_at: string; note: string }>();
-  for (const e of changeRes.data ?? []) if (!requests.has(e.quote_id)) requests.set(e.quote_id, { created_at: e.created_at, note: String((e.meta as { note?: string })?.note ?? "") });
+  // Profit is private business data: owners/admins only, and only while the Profit Manager extension is on
+  // (the shared loader already removed it from the records otherwise).
+  const showProfit = access.profit;
+  const tracking = access.tracking;
+  const fu = access;
 
   const kpis = computeKpis(quotes, range, fx, { profit: showProfit });
   const cohort = quotes.filter((q) => Date.parse(q.created_at) >= range.from);
@@ -56,6 +53,10 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const actions = buildActionCenter({ quotes, changeRequests: requests, followUps, payments, now, can: { tracking, followUps: fu.followUps, viewedDays: fu.viewedDays, unopenedDays: fu.unopenedDays } });
   const briefing = buildBriefing({ quotes, actions, range, kpis, now });
   const agenda = buildAgenda({ quotes, followUps, payments, from: today, to: new Date(now.getTime() + 21 * DAY).toISOString().slice(0, 10), today, includeOverdue: true });
+  const list = enrich(quotes, fx);
+  const health = healthScore({ list, followUps, payments, now, minMargin: data.minMargin, profit: showProfit });
+  const radar = operationsRadar({ list, followUps, payments, today });
+  const opps = opportunities({ list, now, tracking, changeRequests: new Set(requests.keys()) });
   const chart = { series12: weeklySeries(quotes as unknown as InsightQuote[], now, 12, cur), series26: weeklySeries(quotes as unknown as InsightQuote[], now, 26, cur) };
 
   const recent: RecentRow[] = quotes.slice(0, 60).map((q) => ({
@@ -91,13 +92,16 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       recent={recent}
       checklist={checklist}
       can={{
-        ai: ctx.plan.can.ai && ext.map["ai-assistant"].on,
-        aiUpsell: !ctx.plan.can.ai,
+        ai: access.ai,
+        aiUpsell: access.aiUpsell,
         messages: fu.messages,
         whatsapp: fu.whatsapp,
         profit: showProfit,
       }}
       activity={<ActivityFeed events={feed} />}
+      health={health}
+      radar={radar}
+      opportunities={opps}
     />
   );
 }

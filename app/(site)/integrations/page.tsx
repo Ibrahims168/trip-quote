@@ -84,7 +84,7 @@ export default function IntegrationsPage() {
           <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
             <div>
               <h2 className="text-[1.35rem] font-semibold tracking-tight">Extensions</h2>
-              <p className="mt-1 max-w-xl text-[14px] text-muted-foreground">Owners and admins turn these on and off in the Marketplace. Each one lists exactly what data it can access.</p>
+              <p className="mt-1 max-w-xl text-[14px] text-muted-foreground">Owners and admins turn these on and off in Extensions. Each one lists exactly what data it can access.</p>
             </div>
           </div>
           <ul className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -109,11 +109,11 @@ export default function IntegrationsPage() {
 
         <div className="mt-6 flex flex-col items-center gap-4 rounded-3xl border bg-card px-6 py-12 text-center">
           <Puzzle className="size-7 text-primary" />
-          <h2 className="text-[1.6rem] font-semibold tracking-tight">Open the Marketplace in your workspace</h2>
-          <p className="max-w-md text-[14.5px] text-muted-foreground">Connect integrations, turn on extensions and build automations from <b className="font-medium text-foreground">Marketplace</b> in the sidebar.</p>
+          <h2 className="text-[1.6rem] font-semibold tracking-tight">Open Extensions in your workspace</h2>
+          <p className="max-w-md text-[14.5px] text-muted-foreground">Connect integrations, turn on extensions and build automations from <b className="font-medium text-foreground">Extensions</b> in the sidebar.</p>
           <div className="flex flex-col gap-2 sm:flex-row">
             <Button asChild size="lg" className="group"><Link href="/signup">Get started free <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" /></Link></Button>
-            <Button asChild size="lg" variant="outline"><Link href="/login?next=%2Fdashboard%2Fextensions">Sign in to the Marketplace</Link></Button>
+            <Button asChild size="lg" variant="outline"><Link href="/login?next=%2Fdashboard%2Fextensions">Sign in to Extensions</Link></Button>
           </div>
         </div>
       </div>

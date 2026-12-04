@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 /** Shared by the homepage hub (client) and the /integrations page (server) — no "use client". */
 export const STATUS_LABEL: Record<HubStatus, string> = { available: "Available", development: "In development", planned: "Planned" };
 export const STATUS_HINT: Record<HubStatus, string> = {
-  available: "Connect it from the Marketplace today.",
+  available: "Connect it from Extensions today.",
   development: "Built and being prepared for release — not yet available to connect.",
   planned: "On the roadmap. Nothing to connect yet.",
 };

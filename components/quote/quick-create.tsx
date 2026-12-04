@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { takeHomeHandoff } from "@/lib/home/handoff";
 import { toast } from "sonner";
 import { AlertTriangle, ArrowRight, CalendarDays, ClipboardPaste, FlaskConical, Lock, Settings2, Sparkles, Users, Wand2 } from "lucide-react";
@@ -17,13 +17,15 @@ import {
 import { calculateQuote, priceFromMarkup } from "@/lib/pricing";
 import { CURRENCIES, formatDate, formatMoney } from "@/lib/currency";
 import { cn } from "@/lib/utils";
-import { saveQuote } from "@/app/dashboard/quotes/actions";
+import { GenerateQuotation, type GenerateSource } from "./generate-quotation";
 import type { QuoteInput } from "@/lib/validation";
 import type { PublicQuote } from "@/lib/types";
 import { round2 } from "@/lib/pricing";
 import { tourEvent } from "@/lib/onboarding/events";
 import { InfoTip } from "@/components/onboarding/info-tip";
-import { PracticeResult } from "@/components/onboarding/practice-result";
+import dynamic from "next/dynamic";
+// Practice mode only: loaded on demand (it carries the customer-page renderer).
+const PracticeResult = dynamic(() => import("@/components/onboarding/practice-result").then((m) => m.PracticeResult), { ssr: false });
 
 export interface QuickCreateProps {
   customers: { id: string; full_name: string; email: string | null; phone: string | null }[];
@@ -47,7 +49,8 @@ export function QuickCreate({ customers, initialCustomerId, destinations, agency
   const S = practice ? SAMPLE : null;
   const [practiceData, setPracticeData] = useState<PublicQuote | null>(null);
   const router = useRouter();
-  const [saving, start] = useTransition();
+  const [genSource, setGenSource] = useState<GenerateSource | null>(null);
+  const saving = genSource !== null;
   const submitted = useRef(false);
   const [showPaste, setShowPaste] = useState(!practice);
   // Text handed over from the Home command center (a pasted offer or a typed trip description) pre-fills Smart Paste.
@@ -190,60 +193,60 @@ export function QuickCreate({ customers, initialCustomerId, destinations, agency
       return;
     }
 
-    let items = generated.items;
-    if (flights.length) {
-      const travelers = Math.max(1, adults + children);
-      items = [
-        ...flights.map((f) => ({ category: "flight" as const, title: `Flight ${f.flight_number}${f.route ? ` · ${f.route}` : ""}`, description: "", details: { flight_number: f.flight_number, ...(f.route ? { route: f.route } : {}), ...(f.departure ? { departure: f.departure } : {}) }, quantity: travelers, unit_cost: 0, unit_price: 0 })),
-        ...items.filter((i) => i.category !== "flight"),
-      ];
-    }
-
-    const payload: QuoteInput = {
-      id: null,
-      customer_id: customerId,
-      new_customer: !customerId && newCustomer.full_name.trim() ? { ...newCustomer, country: "" } : null,
-      title: generated.title,
-      destination: generated.destination,
-      start_date: generated.start_date,
-      end_date: generated.end_date,
-      adults,
-      children,
-      currency: currency as QuoteInput["currency"],
-      cover_image_url: null,
-      intro: generated.intro,
-      included: generated.included,
-      excluded: generated.excluded,
-      cancellation_policy: agency.default_cancellation_policy ?? "",
-      payment_terms: agency.default_payment_terms ?? "",
-      terms: agency.default_terms ?? "",
-      notes_internal: supplierRef ? `Supplier reference: ${supplierRef}` : "",
-      notes_customer: "",
-      show_item_prices: agency.default_show_item_prices,
-      valid_until: validUntil,
-      discount_type: "amount",
-      discount_value: 0,
-      tax_rate: agency.default_tax_rate,
-      items: items.map((i) => ({ ...i, image_url: null })),
-      days: generated.days.map((d) => ({ ...d, image_url: null })),
-      trip_profile: generated.trip_profile,
-    };
-
+    // Snapshot of the form at click time; every generation step works on it for real.
+    const snapshot = { customerId, newCustomer: { ...newCustomer }, generated, flights: [...flights], adults, children, currency, supplierRef };
     submitted.current = true;
-    start(async () => {
-      let res: Awaited<ReturnType<typeof saveQuote>>;
-      try {
-        res = await saveQuote(payload);
-      } catch {
-        res = { ok: false, error: "Connection problem — please check your internet and try again." };
-      }
-      if (!res.ok) {
-        submitted.current = false;
-        return void toast.error(res.error);
-      }
-      toast.success("Quotation created");
-      tourEvent("quote-created", { quote: res.id });
-      router.push(`/dashboard/quotes/${res.id}?preview=1`);
+    setGenSource({
+      validate: () => {
+        const g = snapshot.generated;
+        if (!g.destination.trim()) return "Add a destination first.";
+        if (snapshot.adults + snapshot.children < 1) return "Add at least one traveler.";
+        if (g.start_date && g.end_date && g.end_date < g.start_date) return "The return date is before the departure date.";
+        if (validUntil && validUntil < new Date().toISOString().slice(0, 10)) return "The quotation validity date is in the past.";
+        return null;
+      },
+      base: () => ({
+        id: null,
+        customer_id: snapshot.customerId,
+        new_customer: !snapshot.customerId && snapshot.newCustomer.full_name.trim() ? { ...snapshot.newCustomer, country: "" } : null,
+        title: snapshot.generated.title,
+        destination: snapshot.generated.destination,
+        start_date: snapshot.generated.start_date,
+        end_date: snapshot.generated.end_date,
+        adults: snapshot.adults,
+        children: snapshot.children,
+        currency: snapshot.currency as QuoteInput["currency"],
+        cover_image_url: null,
+        intro: snapshot.generated.intro,
+        included: snapshot.generated.included,
+        excluded: snapshot.generated.excluded,
+        notes_internal: snapshot.supplierRef ? `Supplier reference: ${snapshot.supplierRef}` : "",
+        notes_customer: "",
+        valid_until: validUntil,
+        discount_type: "amount",
+        discount_value: 0,
+        trip_profile: snapshot.generated.trip_profile,
+      }),
+      services: () => {
+        let items = snapshot.generated.items;
+        if (snapshot.flights.length) {
+          const travelers = Math.max(1, snapshot.adults + snapshot.children);
+          items = [
+            ...snapshot.flights.map((f) => ({ category: "flight" as const, title: `Flight ${f.flight_number}${f.route ? ` · ${f.route}` : ""}`, description: "", details: { flight_number: f.flight_number, ...(f.route ? { route: f.route } : {}), ...(f.departure ? { departure: f.departure } : {}) }, quantity: travelers, unit_cost: 0, unit_price: 0 })),
+            ...items.filter((i) => i.category !== "flight"),
+          ];
+        }
+        return items.map((i) => ({ ...i, image_url: null }));
+      },
+      itinerary: () => snapshot.generated.days.map((d) => ({ ...d, image_url: null })),
+      branding: {
+        cancellation_policy: agency.default_cancellation_policy ?? "",
+        payment_terms: agency.default_payment_terms ?? "",
+        terms: agency.default_terms ?? "",
+        tax_rate: agency.default_tax_rate,
+        show_item_prices: agency.default_show_item_prices,
+      },
+      onCreated: (id) => tourEvent("quote-created", { quote: id }),
     });
   }
 
@@ -252,6 +255,7 @@ export function QuickCreate({ customers, initialCustomerId, destinations, agency
 
   return (
     <div className="pb-28 lg:pb-10">
+      {!practice && <GenerateQuotation source={genSource} onClosed={() => { submitted.current = false; setGenSource(null); }} />}
       {practice && (
         <div data-tour="practice-banner" role="note" className="mb-5 flex flex-col gap-3 rounded-xl border border-amber-300/70 bg-amber-50 px-4 py-3 text-amber-950 sm:flex-row sm:items-center sm:justify-between dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-100">
           <p className="flex items-start gap-2.5 text-[13px]"><FlaskConical className="mt-0.5 size-4 shrink-0" /><span><b className="font-semibold">Practice mode · sample data.</b> Nothing here is saved, no customer record is created and nothing is sent.</span></p>
@@ -432,7 +436,7 @@ export function QuickCreate({ customers, initialCustomerId, destinations, agency
                   <span className={cn("font-medium tabular-nums", totals.profit < 0 ? "text-danger" : "text-success")}>{formatMoney(totals.profit, currency)} · {marginPct.toFixed(1)}%</span>
                 </p>
               )}
-              <Button data-tour="qc-create" className="mt-4 hidden w-full lg:flex" size="lg" onClick={create} loading={saving}>{!saving && <>{practice ? "Preview practice quotation" : "Create quotation"} <ArrowRight className="size-4" /></>}</Button>
+              <Button data-tour="qc-create" className="mt-4 hidden w-full lg:flex" size="lg" onClick={create} loading={saving}>{!saving && <>{practice ? "Preview practice quotation" : "Generate quotation"} <ArrowRight className="size-4" /></>}</Button>
               <p className="mt-2 hidden text-center text-[11.5px] text-muted-foreground lg:block">{practice ? "Practice only — nothing is saved or sent." : "Saved as a draft. Nothing is sent to the customer."}</p>
             </div>
           </div>
@@ -443,7 +447,7 @@ export function QuickCreate({ customers, initialCustomerId, destinations, agency
       <div className="fixed inset-x-0 bottom-0 z-30 border-t bg-card/95 p-3 backdrop-blur lg:hidden">
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-3">
           <div><p className="text-xs text-muted-foreground">Total</p><p className="font-semibold tabular-nums">{totals.total > 0 ? formatMoney(totals.total, currency) : "—"}</p></div>
-          <Button data-tour="qc-create" onClick={create} loading={saving}>{practice ? "Preview" : "Create quotation"}</Button>
+          <Button data-tour="qc-create" onClick={create} loading={saving}>{practice ? "Preview" : "Generate quotation"}</Button>
         </div>
       </div>
     </div>

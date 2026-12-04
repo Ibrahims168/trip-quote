@@ -134,7 +134,7 @@ export default function LandingPage() {
             <div className="mx-auto max-w-[860px] text-center">
               <Link href="/changelog" className="group inline-flex animate-[blur-in_700ms_cubic-bezier(0.2,0.7,0.2,1)_both] items-center gap-2 rounded-full border bg-card/70 py-1 ps-1 pe-3 text-[12.5px] text-muted-foreground shadow-sm backdrop-blur transition-colors hover:text-foreground">
                 <span className="rounded-full bg-foreground px-2 py-0.5 text-[11px] font-medium text-background">New</span>
-                <span className="sm:hidden">TripQuote AI & Extensions</span><span className="hidden sm:inline">TripQuote AI and the Extensions Marketplace</span>
+                <span className="sm:hidden">TripQuote AI & Extensions</span><span className="hidden sm:inline">TripQuote AI and Extensions</span>
                 <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
               </Link>
               <h1 className="mt-6 animate-[blur-in_800ms_cubic-bezier(0.2,0.7,0.2,1)_both] text-[2.6rem] leading-[1.02] font-semibold tracking-[-0.045em] text-balance [animation-delay:80ms] sm:text-[3.8rem] lg:text-[4.4rem]">
@@ -220,7 +220,7 @@ export default function LandingPage() {
             <SectionHead center n="06" eyebrow="Extensions & integrations" title="Connected to the tools" accent="you already use." body="Messaging, payments, calendars and automation platforms around one workspace. Every status below is live — nothing is shown as available before you can connect it." />
             <div data-reveal className="mt-14"><IntegrationsHub nodes={nodes} /></div>
             <div className="mt-10 flex flex-col items-center justify-center gap-3 sm:flex-row">
-              <Button asChild size="lg" className="group h-11"><Link href="/integrations"><Puzzle className="size-4" /> Explore the Extensions Marketplace <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" /></Link></Button>
+              <Button asChild size="lg" className="group h-11"><Link href="/integrations"><Puzzle className="size-4" /> Explore Extensions <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" /></Link></Button>
             </div>
           </div>
         </section>

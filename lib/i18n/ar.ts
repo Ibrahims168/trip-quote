@@ -53,7 +53,7 @@ const ar: typeof en = {
   noteOptional: "رسالة إلى وكيلك (اختياري)",
   previewBanner: "معاينة الوكيل — لن يرى عميلك هذا الشريط. لا يتم احتساب المشاهدات من حسابك.",
   poweredBy: "مدعوم من TripQuote",
-  meal: { RO: "غرفة فقط", BB: "مبيت وإفطار", HB: "نصف إقامة", FB: "إقامة كاملة", AI: "شامل كليًا" },
+  meal: { RO: "غرفة فقط", BB: "مبيت وإفطار", HB: "نصف إقامة", FB: "إقامة كاملة", AI: "شامل كليًا", UAI: "شامل كليًا فاخر" },
   detail: {
     airline: "شركة الطيران", flight_number: "الرحلة", route: "المسار", departure: "المغادرة", arrival: "الوصول",
     cabin: "الدرجة", baggage: "الأمتعة", room_type: "الغرفة", meal_plan: "الوجبات", nights: "الليالي",
